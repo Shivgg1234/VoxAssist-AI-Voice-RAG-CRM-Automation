@@ -328,7 +328,7 @@ VoxAssist-AI-Voice-RAG-CRM-Automation/
 │   ├── testing-guide.md               ← Test cases and expected results
 │   └── security-checklist.md          ← Pre-publish security steps
 ├── screenshots/
-│   └── .gitkeep                       ← Add blurred screenshots here
+│   └── .gitkeep                       
 └── demo/
     ├── demo-script.md                 ← Sample call script for demos
     └── .gitkeep
