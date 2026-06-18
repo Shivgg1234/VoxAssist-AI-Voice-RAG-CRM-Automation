@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🎙️ VoxAssist AI
+# VoxAssist AI
 ### Voice RAG Lead Qualification & CRM Automation
 
 [![n8n](https://img.shields.io/badge/Automation-n8n_Cloud-orange?style=for-the-badge&logo=n8n)](https://n8n.io)
@@ -16,7 +16,7 @@
 
 ---
 
-## 📌 Problem Statement
+## Problem Statement
 
 Small and medium businesses lose qualified leads every day because:
 - Phone calls go unanswered outside business hours
@@ -29,7 +29,7 @@ Small and medium businesses lose qualified leads every day because:
 
 ---
 
-## 💡 Solution Overview
+## Solution Overview
 
 VoxAssist AI is a fully automated voice-to-CRM pipeline that:
 
@@ -44,7 +44,7 @@ VoxAssist AI is a fully automated voice-to-CRM pipeline that:
 
 ---
 
-## 🏗️ Architecture Overview
+## Architecture Overview
 
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
@@ -95,24 +95,24 @@ VoxAssist AI is a fully automated voice-to-CRM pipeline that:
 
 ---
 
-## ✨ Features
+## Features
 
 | Feature | Description |
 |---|---|
-| 🎙️ **AI Voice Receptionist** | 24/7 inbound call handling via Vapi voice assistant |
-| 🔍 **Customer Lookup** | Deduplication by email or phone before record creation |
-| 📚 **RAG Knowledge Search** | Pinecone + OpenAI embeddings for accurate, grounded answers |
-| 📋 **Lead Capture** | Duplicate-safe lead qualification saved to Airtable |
-| 📅 **Appointment Booking** | Google Calendar integration with conflict detection |
-| 🚨 **Human Handoff** | Escalation tickets with duplicate prevention |
-| 📊 **End-of-Call Processing** | Sentiment, outcome, priority, and next-action extraction |
-| 🧠 **Knowledge Gap Tracking** | Logs unanswered or low-confidence questions for KB improvement |
-| 🛡️ **Error Handling** | Centralized n8n error workflow with Airtable error logging |
-| 📈 **Airtable Dashboard** | Multi-view interface for sales, support, calls, and system health |
+| **AI Voice Receptionist** | 24/7 inbound call handling via Vapi voice assistant |
+| **Customer Lookup** | Deduplication by email or phone before record creation |
+| **RAG Knowledge Search** | Pinecone + OpenAI embeddings for accurate, grounded answers |
+| **Lead Capture** | Duplicate-safe lead qualification saved to Airtable |
+| **Appointment Booking** | Google Calendar integration with conflict detection |
+| **Human Handoff** | Escalation tickets with duplicate prevention |
+| **End-of-Call Processing** | Sentiment, outcome, priority, and next-action extraction |
+| **Knowledge Gap Tracking** | Logs unanswered or low-confidence questions for KB improvement |
+| **Error Handling** | Centralized n8n error workflow with Airtable error logging |
+| **Airtable Dashboard** | Multi-view interface for sales, support, calls, and system health |
 
 ---
 
-## 🛠️ Tech Stack
+## Tech Stack
 
 | Layer | Technology | Purpose |
 |---|---|---|
@@ -128,7 +128,7 @@ VoxAssist AI is a fully automated voice-to-CRM pipeline that:
 
 ---
 
-## 📂 Workflow List
+## Workflow List
 
 | # | Workflow Name | Trigger | Description |
 |---|---|---|---|
@@ -143,7 +143,7 @@ VoxAssist AI is a fully automated voice-to-CRM pipeline that:
 
 ---
 
-## 🗃️ Airtable Tables
+## Airtable Tables
 
 | Table | Key Fields | Purpose |
 |---|---|---|
@@ -157,7 +157,7 @@ VoxAssist AI is a fully automated voice-to-CRM pipeline that:
 
 ---
 
-## 🔧 Vapi Tools
+## Vapi Tools
 
 | Tool Name | HTTP Method | Webhook | Description |
 |---|---|---|---|
@@ -170,26 +170,25 @@ VoxAssist AI is a fully automated voice-to-CRM pipeline that:
 
 ---
 
-## 🎬 Demo Flow
+## Demo Flow
 
 ```
-1. 📞 Caller dials the Vapi phone number
-2. 🤖 Assistant greets: "Hi, you've reached SmartLead AI. How can I help you today?"
-3. ❓ Caller: "What does SmartLead AI do?"
-   → Assistant triggers search_knowledge_base → Pinecone RAG → Grounded answer
-4. 📋 Caller provides name, email, company, problem
-   → Assistant triggers capture_lead → Airtable Lead created
-5. 📅 Caller: "Can I book a consultation?"
-   → Assistant triggers book_appointment → Google Calendar → Confirmation
-6. 🆘 Caller: "I need to speak to someone"
-   → Assistant triggers human_handoff → Support Ticket created in Airtable
-7. 📊 Call ends → Vapi sends end-of-call report
-   → Call Completion Processor extracts sentiment/outcome → Airtable Voice Calls updated
+1. Caller dials the Vapi phone number
+2. Assistant greets the caller
+3. Caller asks what SmartLead AI does
+4. Assistant triggers search_knowledge_base and returns a grounded RAG answer
+5. Caller provides name, email, company, and problem
+6. Assistant triggers capture_lead and creates/updates Airtable Lead
+7. Caller asks to book a consultation
+8. Assistant triggers book_appointment and creates a Google Calendar event
+9. Caller asks for human support
+10. Assistant triggers human_handoff and creates a Support Ticket
+11. Call ends and the end-of-call report updates Airtable
 ```
 
 ---
 
-## 🚀 Setup Instructions
+## Setup Instructions
 
 > **Prerequisites:** n8n Cloud account, Airtable account, Vapi account, Pinecone account, OpenAI API key, Groq API key, Google Calendar access.
 
@@ -262,7 +261,7 @@ In n8n, create credentials for:
 
 ---
 
-## 🔐 Environment Variables
+## Environment Variables
 
 | Variable | Description |
 |---|---|
@@ -280,31 +279,31 @@ In n8n, create credentials for:
 
 ---
 
-## 🔒 Security Notes
+## Security Notes
 
-- ⛔ **Never commit your `.env` file** — it is listed in `.gitignore`
-- ⛔ **Never commit n8n credential exports** that contain live API keys
-- ✅ Use `.env.example` with placeholder values for public sharing
-- ✅ Rotate any API keys that were accidentally exposed in commits or screenshots
-- ✅ Blur or crop sensitive data from screenshots before uploading to `screenshots/`
-- ✅ See the full [Security Checklist](docs/security-checklist.md) before pushing to GitHub
-
----
-
-## 🔮 Future Improvements
-
-- [ ] **Multi-language support** — Detect caller language and respond in kind via Vapi
-- [ ] **SMS follow-up** — Trigger Twilio SMS after call with booking confirmation
-- [ ] **Lead scoring model** — Use call sentiment + engagement signals for automatic scoring
-- [ ] **Slack/Teams notifications** — Alert sales team in real-time on new hot leads
-- [ ] **Analytics dashboard** — Weekly call volume, conversion rate, and top knowledge gaps
-- [ ] **CRM sync** — Bi-directional sync between Airtable and HubSpot or Salesforce
-- [ ] **Voice cloning** — Custom branded assistant voice using Vapi's voice options
-- [ ] **A/B testing** — Test different assistant personas and measure lead conversion
+- Never commit your `.env` file — it is listed in `.gitignore`
+- Never commit n8n credential exports that contain live API keys
+- Use `.env.example` with placeholder values for public sharing
+- Rotate any API keys that were accidentally exposed in commits or screenshots
+- Blur sensitive screenshots before uploading to `screenshots/`
+- See the full [Security Checklist](docs/security-checklist.md) before pushing to GitHub
 
 ---
 
-## 📁 Project Structure
+## Future Improvements
+
+- [ ] Multi-language support — Detect caller language and respond in kind via Vapi
+- [ ] SMS follow-up — Trigger Twilio SMS after call with booking confirmation
+- [ ] Lead scoring model — Use call sentiment + engagement signals for automatic scoring
+- [ ] Slack/Teams notifications — Alert sales team in real-time on new hot leads
+- [ ] Analytics dashboard — Weekly call volume, conversion rate, and top knowledge gaps
+- [ ] CRM sync — Bi-directional sync between Airtable and HubSpot or Salesforce
+- [ ] Voice cloning — Custom branded assistant voice using Vapi's voice options
+- [ ] A/B testing — Test different assistant personas and measure lead conversion
+
+---
+
+## Project Structure
 
 ```
 VoxAssist-AI-Voice-RAG-CRM-Automation/
@@ -337,16 +336,17 @@ VoxAssist-AI-Voice-RAG-CRM-Automation/
 
 ---
 
-## 👤 Author
+## Author
 
 **Tanishq Gupta**
-- 🐙 GitHub: [@Shivgg1234](https://github.com/Shivgg1234)
-- 🚀 Project: AI Automation Internship — VoxAssist AI
+
+* GitHub: [@Shivgg1234](https://github.com/Shivgg1234)
+* Project: AI Automation Internship — VoxAssist AI
 
 ---
 
 <div align="center">
 
-*Built with ❤️ using Vapi · n8n · Airtable · Pinecone · OpenAI · Groq*
+*Built using Vapi · n8n · Airtable · Pinecone · OpenAI · Groq*
 
 </div>
