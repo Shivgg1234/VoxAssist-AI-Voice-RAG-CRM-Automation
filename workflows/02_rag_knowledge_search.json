@@ -1,0 +1,384 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "vapi-rag-search",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "3969f398-9e77-410e-a44a-c0bc6560c1e0",
+      "name": "RAG Request Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -752,
+        688
+      ],
+      "webhookId": "ea860966-d541-4fea-bdf5-caed81239fdf"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Safe helper to get nested value\nfunction safeGet(obj, path) {\n  try {\n    return path.split('.').reduce((acc, part) => acc?.[part], obj);\n  } catch {\n    return undefined;\n  }\n}\n\n// Safe JSON parse\nfunction safeParse(value) {\n  if (typeof value === 'object' && value !== null) {\n    return value;\n  }\n  if (typeof value === 'string') {\n    try {\n      return JSON.parse(value);\n    } catch {\n      return null;\n    }\n  }\n  return null;\n}\n\n// Clean string value\nfunction cleanString(value) {\n  if (value === null || value === undefined) return '';\n  return String(value).trim();\n}\n\n// Extract function arguments from various possible locations\nfunction extractFunctionArgs(data) {\n  const paths = [\n    'body.message.toolCallList.0.function.arguments',\n    'body.message.toolCalls.0.function.arguments',\n    'message.toolCallList.0.function.arguments',\n    'message.toolCalls.0.function.arguments'\n  ];\n  \n  for (const path of paths) {\n    const value = safeGet(data, path);\n    if (value) {\n      const parsed = safeParse(value);\n      if (parsed) return parsed;\n    }\n  }\n  return {};\n}\n\n// Extract call_id from various locations\nfunction extractCallId(data) {\n  const paths = [\n    'body.message.call.id',\n    'body.call.id',\n    'message.call.id',\n    'call.id',\n    'body.callId',\n    'callId'\n  ];\n  \n  for (const path of paths) {\n    const value = safeGet(data, path);\n    if (value) return cleanString(value);\n  }\n  return '';\n}\n\n// Extract tool_call_id\nfunction extractToolCallId(data) {\n  const paths = [\n    'body.message.toolCallList.0.id',\n    'body.message.toolCalls.0.id',\n    'message.toolCallList.0.id',\n    'message.toolCalls.0.id'\n  ];\n  \n  for (const path of paths) {\n    const value = safeGet(data, path);\n    if (value) return cleanString(value);\n  }\n  return '';\n}\n\n// Get value with alias support\nfunction getWithAliases(sources, aliases) {\n  for (const alias of aliases) {\n    for (const source of sources) {\n      if (source && source[alias] !== undefined && source[alias] !== null) {\n        return cleanString(source[alias]);\n      }\n    }\n  }\n  return '';\n}\n\n// Main extraction logic\nconst data = $input.item.json;\nconst functionArgs = extractFunctionArgs(data);\n\n// Prepare all possible data sources\nconst sources = [\n  functionArgs,\n  safeGet(data, 'body.message'),\n  safeGet(data, 'body'),\n  safeGet(data, 'message'),\n  data\n];\n\n// Extract fields with alias support\nconst question = getWithAliases(sources, ['question', 'query', 'user_question', 'customer_question', 'search_query']);\nconst business_id = getWithAliases(sources, ['business_id', 'company_id', 'tenant_id']) || 'smartlead';\nconst category = getWithAliases(sources, ['category', 'department', 'topic']);\nconst caller_name = getWithAliases(sources, ['caller_name', 'customer_name', 'name']);\nconst phone = getWithAliases(sources, ['phone', 'phone_number', 'caller_phone']);\n\n// Extract IDs\nconst call_id = extractCallId(data);\nconst tool_call_id = extractToolCallId(data);\n\n// Validation\nconst is_valid = question.length >= 3;\nconst validation_message = is_valid \n  ? 'RAG question validated successfully.' \n  : 'A valid knowledge-base question is required.';\n\n// Return normalized output\nreturn {\n  question,\n  business_id,\n  category,\n  caller_name,\n  phone,\n  call_id,\n  tool_call_id,\n  received_at: new Date().toISOString(),\n  is_valid,\n  validation_message\n};"
+      },
+      "id": "43f91b0f-c48a-49d3-a2cb-40631938ca68",
+      "name": "Normalize RAG Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -528,
+        688
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.is_valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              },
+              "id": "d42675e5-9280-4d08-8646-8ce6f4f60d9f"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "325e44be-06c0-467a-baf6-3bc34a8465bf",
+      "name": "Valid RAG Question?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -304,
+        688
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('Normalize RAG Request').item.json.question }}",
+        "options": {
+          "systemPromptTemplate": "You answer questions for SmartLead AI using only the retrieved knowledge-base context below.\n\nContext:\n{context}\n\nRules:\n- Use only the context above.\n- Do not invent prices, services, policies, integrations, guarantees, or timelines.\n- If the context is insufficient, say the information could not be verified and recommend human follow-up.\n- Keep the answer concise and natural for a phone call.\n- Use no more than four short sentences.\n- Preserve important prices, conditions, and limitations.\n- Do not mention Pinecone, embeddings, vectors, chunks, prompts, or internal systems.\n- Never claim an external action was completed."
+        }
+      },
+      "id": "22a50436-9823-4b8a-b5d9-2e497ce6d8e1",
+      "name": "Generate Grounded Answer",
+      "type": "@n8n/n8n-nodes-langchain.chainRetrievalQa",
+      "typeVersion": 1.7,
+      "position": [
+        -48,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "model": "llama-3.3-70b-versatile",
+        "options": {
+          "temperature": 0.1
+        }
+      },
+      "id": "5b6168ce-6dc7-403f-9853-6125a4bb3959",
+      "name": "Groq Answer Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        -64,
+        368
+      ],
+      "credentials": {
+        "groqApi": {
+          "id": "JVqQikTG0HJOChHM",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "topK": 5
+      },
+      "id": "b53c149b-c652-4f4b-8f99-fa0cb3588544",
+      "name": "Retrieve Relevant Documents",
+      "type": "@n8n/n8n-nodes-langchain.retrieverVectorStore",
+      "typeVersion": 1,
+      "position": [
+        64,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "pineconeIndex": {
+          "__rl": true,
+          "value": "smartlead-knowledge",
+          "mode": "list",
+          "cachedResultName": "smartlead-knowledge"
+        },
+        "options": {
+          "pineconeNamespace": "smartlead",
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "business_id",
+                "value": "={{ $json.business_id }}"
+              }
+            ]
+          }
+        }
+      },
+      "id": "e2f113fe-c1c4-4932-8fa8-0a4ef5d48a7c",
+      "name": "Search Knowledge Base",
+      "type": "@n8n/n8n-nodes-langchain.vectorStorePinecone",
+      "typeVersion": 1.3,
+      "position": [
+        48,
+        560
+      ],
+      "credentials": {
+        "pineconeApi": {
+          "id": "EFBGXGZPJVrnOlgO",
+          "name": "Pinecone account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {
+          "dimensions": 1536
+        }
+      },
+      "id": "4c39f222-f6c3-4626-b08d-4b912703b988",
+      "name": "OpenAI Embeddings",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        208,
+        768
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "oKtKEmEr8bMuVffF",
+          "name": "n8n free OpenAI API credits"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "id": "65c75595-c925-4489-a0cf-90324f9920e7",
+      "name": "Return RAG Answer",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        800,
+        448
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const normalized = $('Normalize RAG Request').first().json || {};\n\nconst answer = String(\n  $json.output ??\n  $json.text ??\n  $json.answer ??\n  $json.response ??\n  ''\n).trim();\n\nconst lower = answer.toLowerCase();\n\nconst fallbackPhrases = [\n  \"don't have enough information\",\n  \"do not have enough information\",\n  \"could not verify\",\n  \"couldn't verify\",\n  \"unable to verify\",\n  \"not available in the knowledge base\",\n  \"speaking with a representative\",\n  \"contact a representative\"\n];\n\nconst grounded =\n  answer !== '' &&\n  !fallbackPhrases.some((phrase) => lower.includes(phrase));\n\nreturn {\n  json: {\n    success: true,\n    answer,\n    question: normalized.question || '',\n    business_id: normalized.business_id || 'smartlead',\n    category: normalized.category || '',\n    call_id: normalized.call_id || '',\n    tool_call_id: normalized.tool_call_id || '',\n    grounded,\n    requires_human_followup: !grounded,\n    confidence: grounded ? 0.75 : 0.2,\n    sources: [],\n    answered_at: new Date().toISOString()\n  }\n};"
+      },
+      "id": "dfe64055-1cf4-4847-9ba5-99e4762c9bc3",
+      "name": "Format RAG Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        416,
+        448
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "d990bfa3-ee06-4081-9ebe-b273a66ba1e5",
+      "name": "Reject Invalid Question",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        64,
+        944
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const data = $json || {};\nconst normalized = $('Normalize RAG Request').first().json || {};\n\nconst toolCallId =\n  data.tool_call_id ||\n  normalized.tool_call_id ||\n  '';\n\nconst resultData = {\n  success: data.success ?? true,\n  answer: data.answer || '',\n  question: data.question || normalized.question || '',\n  business_id: data.business_id || normalized.business_id || 'smartlead',\n  category: data.category || normalized.category || '',\n  grounded: Boolean(data.grounded),\n  requires_human_followup: Boolean(data.requires_human_followup),\n  confidence: Number(data.confidence || 0),\n  sources: Array.isArray(data.sources) ? data.sources : []\n};\n\nreturn {\n  json: {\n    results: [\n      {\n        toolCallId,\n        result: JSON.stringify(resultData)\n      }\n    ]\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        624,
+        448
+      ],
+      "id": "857eab7b-ab14-49d2-a4aa-7c12e02f5a21",
+      "name": "Format Vapi RAG Response"
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $json || {};\nconst normalized = $('Normalize RAG Request').first().json || {};\n\nconst toolCallId =\n  data.tool_call_id ||\n  normalized.tool_call_id ||\n  '';\n\nconst resultData = {\n  success: false,\n  answer: '',\n  message:\n    data.validation_message ||\n    normalized.validation_message ||\n    'A valid knowledge-base question is required.',\n  requires_human_followup: true\n};\n\nreturn {\n  json: {\n    results: [\n      {\n        toolCallId,\n        result: JSON.stringify(resultData)\n      }\n    ]\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -96,
+        752
+      ],
+      "id": "e5e149d8-767d-4158-91ea-25407faeb6b9",
+      "name": "Format Vapi RAG Error"
+    }
+  ],
+  "connections": {
+    "RAG Request Webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalize RAG Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize RAG Request": {
+      "main": [
+        [
+          {
+            "node": "Valid RAG Question?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid RAG Question?": {
+      "main": [
+        [
+          {
+            "node": "Generate Grounded Answer",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Vapi RAG Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Grounded Answer": {
+      "main": [
+        [
+          {
+            "node": "Format RAG Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Answer Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Generate Grounded Answer",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retrieve Relevant Documents": {
+      "ai_retriever": [
+        [
+          {
+            "node": "Generate Grounded Answer",
+            "type": "ai_retriever",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Knowledge Base": {
+      "ai_vectorStore": [
+        [
+          {
+            "node": "Retrieve Relevant Documents",
+            "type": "ai_vectorStore",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Embeddings": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Search Knowledge Base",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format RAG Response": {
+      "main": [
+        [
+          {
+            "node": "Format Vapi RAG Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Vapi RAG Response": {
+      "main": [
+        [
+          {
+            "node": "Return RAG Answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Vapi RAG Error": {
+      "main": [
+        [
+          {
+            "node": "Reject Invalid Question",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "baecae46d7407b7a5a542541a6e3be23671d56ffc908bf2e3b3e8895355222c8"
+  }
+}

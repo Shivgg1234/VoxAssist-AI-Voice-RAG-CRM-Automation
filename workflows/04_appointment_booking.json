@@ -1,0 +1,811 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "vapi-book-appointment",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "845a1065-9d4c-4243-8eb5-9d3954ad23e1",
+      "name": "Vapi Booking Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        240,
+        304
+      ],
+      "webhookId": "b284575b-02fa-4c0d-8a59-fcc1346ad0fb"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "function isObject(value) {\n  return value !== null && typeof value === 'object' && !Array.isArray(value);\n}\n\nfunction clean(value) {\n  if (value === null || value === undefined) return '';\n  return String(value).trim();\n}\n\nfunction parseArguments(value) {\n  if (!value) return {};\n\n  if (isObject(value)) {\n    return value;\n  }\n\n  if (typeof value === 'string') {\n    try {\n      const parsed = JSON.parse(value);\n      return isObject(parsed) ? parsed : {};\n    } catch {\n      return {};\n    }\n  }\n\n  return {};\n}\n\nfunction first(source, keys) {\n  for (const key of keys) {\n    const value = source?.[key];\n\n    if (\n      value !== undefined &&\n      value !== null &&\n      clean(value) !== ''\n    ) {\n      return clean(value);\n    }\n  }\n\n  return '';\n}\n\nfunction normalizePhone(value) {\n  return clean(value).replace(/[\\s\\-()[\\]]/g, '');\n}\n\nfunction validDate(value) {\n  if (!value) return null;\n\n  const parsed = new Date(value);\n\n  return Number.isNaN(parsed.getTime()) ? null : parsed;\n}\n\nconst root = $json || {};\n\nconst body = isObject(root.body)\n  ? root.body\n  : root;\n\nconst message = isObject(body.message)\n  ? body.message\n  : isObject(root.message)\n    ? root.message\n    : {};\n\nconst toolCall =\n  message.toolCallList?.[0] ||\n  message.toolCalls?.[0] ||\n  body.toolCallList?.[0] ||\n  body.toolCalls?.[0] ||\n  {};\n\n// Read the function arguments directly.\n// Do not parse toolCall.function itself first.\nconst rawArguments =\n  toolCall.function?.arguments ??\n  toolCall.arguments ??\n  toolCall.parameters ??\n  {};\n\nlet toolArguments = parseArguments(rawArguments);\n\n// Support nested Vapi argument formats.\nif (toolArguments.arguments !== undefined) {\n  toolArguments = parseArguments(toolArguments.arguments);\n}\n\nif (toolArguments.parameters !== undefined) {\n  toolArguments = parseArguments(toolArguments.parameters);\n}\n\n// Tool-call arguments take priority over direct body values.\nconst input = {\n  ...root,\n  ...body,\n  ...toolArguments,\n};\n\nconst full_name = first(input, [\n  'full_name',\n  'name',\n  'customer_name',\n  'caller_name',\n]);\n\nconst email = first(input, [\n  'email',\n  'email_address',\n  'customer_email',\n]).toLowerCase();\n\nconst phone = normalizePhone(\n  first(input, [\n    'phone',\n    'phone_number',\n    'phoneNumber',\n    'customer_phone',\n    'caller_phone',\n  ])\n);\n\nconst company = first(input, [\n  'company',\n  'company_name',\n  'business_name',\n]);\n\nconst meeting_title =\n  first(input, [\n    'meeting_title',\n    'title',\n    'appointment_title',\n  ]) || 'SmartLead AI Consultation';\n\nconst raw_start_time = first(input, [\n  'start_time',\n  'start',\n  'appointment_time',\n  'selected_slot',\n]);\n\nlet raw_end_time = first(input, [\n  'end_time',\n  'end',\n]);\n\nconst timezone =\n  first(input, [\n    'timezone',\n    'time_zone',\n  ]) || 'Asia/Kolkata';\n\nconst notes = first(input, [\n  'notes',\n  'requirement',\n  'project_description',\n  'description',\n]);\n\nconst lead_record_id = first(input, [\n  'lead_record_id',\n  'airtable_record_id',\n  'airtable_lead_record_id',\n]);\n\nconst voice_call_record_id = first(input, [\n  'voice_call_record_id',\n  'airtable_call_record_id',\n]);\n\nconst call_id =\n  first(input, [\n    'call_id',\n    'callId',\n    'vapi_call_id',\n  ]) ||\n  clean(message.call?.id) ||\n  clean(body.call?.id) ||\n  clean(root.call?.id);\n\nconst tool_call_id =\n  clean(toolCall.id) ||\n  first(input, [\n    'tool_call_id',\n    'toolCallId',\n  ]);\n\nconst startDate = validDate(raw_start_time);\n\nlet endDate = validDate(raw_end_time);\n\n// Default booking duration: 30 minutes.\nif (!raw_end_time && startDate) {\n  endDate = new Date(startDate.getTime() + 30 * 60 * 1000);\n  raw_end_time = endDate.toISOString();\n}\n\nconst now = new Date();\n\nconst hasName = full_name !== '';\nconst hasContact = email !== '' || phone !== '';\n\nconst hasValidStart =\n  startDate !== null &&\n  startDate.getTime() > now.getTime();\n\nconst hasValidEnd =\n  startDate !== null &&\n  endDate !== null &&\n  endDate.getTime() > startDate.getTime();\n\nconst missing_fields = [];\n\nif (!hasName) {\n  missing_fields.push('full_name');\n}\n\nif (!hasContact) {\n  missing_fields.push('email_or_phone');\n}\n\nif (!raw_start_time) {\n  missing_fields.push('start_time');\n} else if (!startDate) {\n  missing_fields.push('valid_start_time');\n} else if (startDate.getTime() <= now.getTime()) {\n  missing_fields.push('future_start_time');\n}\n\nif (startDate && !hasValidEnd) {\n  missing_fields.push('valid_end_time');\n}\n\nconst is_valid =\n  hasName &&\n  hasContact &&\n  hasValidStart &&\n  hasValidEnd;\n\nreturn {\n  json: {\n    full_name,\n    email,\n    phone,\n    company,\n    meeting_title,\n    start_time: startDate\n      ? startDate.toISOString()\n      : raw_start_time,\n    end_time: endDate\n      ? endDate.toISOString()\n      : raw_end_time,\n    timezone,\n    notes,\n    lead_record_id,\n    voice_call_record_id,\n    call_id,\n    tool_call_id,\n    received_at: now.toISOString(),\n    is_valid,\n    missing_fields,\n    validation_message: is_valid\n      ? 'Appointment request validated successfully.'\n      : `Invalid appointment request. Missing or invalid fields: ${missing_fields.join(', ')}.`,\n  },\n}\n\n"
+      },
+      "id": "93f79f1f-e898-4b65-b626-37f543806088",
+      "name": "Normalize Booking Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        432,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.is_valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "id": "256d4594-4884-4607-9526-c36f5f8d264b"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b2037c2e-0d37-438d-865e-f4a28de3cd11",
+      "name": "Validate Booking",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        608,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "calendar",
+        "calendar": {
+          "__rl": true,
+          "mode": "list",
+          "value": "primary"
+        },
+        "timeMin": "={{ $('Validate Booking').item.json.start_time }}",
+        "timeMax": "={{ $('Validate Booking').item.json.end_time }}",
+        "options": {
+          "outputFormat": "availability"
+        }
+      },
+      "id": "be3cd35b-3282-4657-b075-7b0628e6f367",
+      "name": "Check Calendar Availability",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        1120,
+        560
+      ],
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "MGpgIrYgLw8ukojg",
+          "name": "Google Calendar OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.available }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "id": "a5687574-7328-42d5-b755-9106d16b4fd4"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "23601a57-b012-4bee-b6d2-e02b0448fb88",
+      "name": "Check Slot Available",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1328,
+        592
+      ]
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "mode": "list",
+          "value": "primary"
+        },
+        "start": "={{ $('Normalize Booking Data').item.json.start_time }}",
+        "end": "={{ $('Normalize Booking Data').item.json.end_time }}",
+        "additionalFields": {
+          "attendees": [
+            "={{ $('Normalize Booking Data').item.json.email }}"
+          ],
+          "conferenceDataUi": {
+            "conferenceDataValues": {
+              "conferenceSolution": "hangoutsMeet"
+            }
+          },
+          "description": "={{ $(\"Normalize Booking Data\").item.json.meeting_description + \"\\n\\nCustomer: \" + $(\"Normalize Booking Data\").item.json.customer_name + \"\\nEmail: \" + $(\"Normalize Booking Data\").item.json.customer_email + \"\\nPhone: \" + $(\"Normalize Booking Data\").item.json.customer_phone }}",
+          "sendUpdates": "all",
+          "showMeAs": "opaque",
+          "summary": "={{ $('Normalize Booking Data').item.json.meeting_title }}"
+        }
+      },
+      "id": "210ebd16-43c7-4cbe-9582-c3f6970d3204",
+      "name": "Create Calendar Event",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        1536,
+        672
+      ],
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "MGpgIrYgLw8ukojg",
+          "name": "Google Calendar OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "value": "appq3RCPs0Ot98NcE",
+          "mode": "list",
+          "cachedResultName": "VoxAssist AI CRM",
+          "cachedResultUrl": "https://airtable.com/appq3RCPs0Ot98NcE"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblwMtRaPATEpKvhN",
+          "mode": "list",
+          "cachedResultName": "Appointments",
+          "cachedResultUrl": "https://airtable.com/appq3RCPs0Ot98NcE/tblwMtRaPATEpKvhN"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Confirmation Email Sent": false,
+            "Confirmation SMS Sent": false,
+            "Reminder Sent": false,
+            "Customer Name": "={{ $('Normalize Booking Data').item.json.full_name }}",
+            "Customer Email": "={{ $('Normalize Booking Data').item.json.email }}",
+            "Customer Phone": "={{ $('Normalize Booking Data').item.json.phone }}",
+            "Start Time": "={{ $('Normalize Booking Data').item.json.start_time }}",
+            "End Time": "={{ $('Normalize Booking Data').item.json.end_time }}",
+            "Meeting Title": "={{ $('Normalize Booking Data').item.json.meeting_title }}",
+            "Timezone": "={{ $('Normalize Booking Data').item.json.timezone }}",
+            "Status": "={{ $json.status }}",
+            "Google Meet Link": "={{ $json.hangoutLink }}",
+            "Lead": "={{ $('Normalize Booking Data').item.json.lead_record_id ? [$('Normalize Booking Data').item.json.lead_record_id] : [] }}",
+            "Google Calendar Event ID": "={{ $('Create Calendar Event').item.json.id }}",
+            "Voice Call": "={{ [] }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Appointment ID",
+              "displayName": "Appointment ID",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": true
+            },
+            {
+              "id": "Lead",
+              "displayName": "Lead",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "array",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Voice Call",
+              "displayName": "Voice Call",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "array",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Customer Name",
+              "displayName": "Customer Name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Customer Email",
+              "displayName": "Customer Email",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Customer Phone",
+              "displayName": "Customer Phone",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Meeting Title",
+              "displayName": "Meeting Title",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Start Time",
+              "displayName": "Start Time",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "End Time",
+              "displayName": "End Time",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Timezone",
+              "displayName": "Timezone",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "requested",
+                  "value": "requested"
+                },
+                {
+                  "name": "confirmed",
+                  "value": "confirmed"
+                },
+                {
+                  "name": "rescheduled",
+                  "value": "rescheduled"
+                },
+                {
+                  "name": "completed",
+                  "value": "completed"
+                },
+                {
+                  "name": "cancelled",
+                  "value": "cancelled"
+                },
+                {
+                  "name": "no show",
+                  "value": "no show"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Google Calendar Event ID",
+              "displayName": "Google Calendar Event ID",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Google Meet Link",
+              "displayName": "Google Meet Link",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Notes",
+              "displayName": "Notes",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Confirmation Email Sent",
+              "displayName": "Confirmation Email Sent",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "boolean",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Confirmation SMS Sent",
+              "displayName": "Confirmation SMS Sent",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "boolean",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Reminder Sent",
+              "displayName": "Reminder Sent",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "boolean",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Created At",
+              "displayName": "Created At",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": true
+            },
+            {
+              "id": "Last Modified",
+              "displayName": "Last Modified",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "5a3fc979-24d1-4b1c-8bb9-58ca8dcd8f7d",
+      "name": "Save to Airtable",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1888,
+        640
+      ],
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "N90SRp0yDZD0WoTL",
+          "name": "Airtable account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "a79601d0-beb4-4d03-bb56-90aae11713d2",
+      "name": "Success Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2400,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"success\": false, \"error\": \"slot_unavailable\", \"message\": \"The requested time slot is not available. Please choose a different time.\", \"requested_time\": $(\"Normalize Booking Data\").item.json.start_time } }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "14864b23-bf41-42a3-b701-7939026e8071",
+      "name": "Slot Unavailable Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2016,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": {
+          "success": false,
+          "error": "validation_failed",
+          "message": "Missing required information: customer name, valid future appointment time, and at least one contact method (email or phone) are required"
+        },
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "4c4926f7-2b4b-48db-b769-905ad66bebfd",
+      "name": "Validation Error Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1104,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const normalized = $('Normalize Booking Data').first().json || {};\nconst airtable = $json || {};\nconst airtableFields = airtable.fields || airtable;\nconst calendar = $('Create Calendar Event').first().json || {};\n\nconst meetLink =\n  calendar.hangoutLink ||\n  calendar.conferenceData?.entryPoints?.find(\n    entry => entry.entryPointType === 'video'\n  )?.uri ||\n  airtableFields['Google Meet Link'] ||\n  '';\n\nconst resultData = {\n  success: true,\n  appointment_booked: Boolean(airtable.id && calendar.id),\n\n  message:\n    airtable.id && calendar.id\n      ? 'Appointment booked successfully.'\n      : 'Appointment creation could not be fully confirmed.',\n\n  appointment_record_id: airtable.id || '',\n\n  appointment_id:\n    airtableFields['Appointment ID'] || '',\n\n  calendar_event_id:\n    calendar.id ||\n    airtableFields['Google Calendar Event ID'] ||\n    '',\n\n  google_meet_link: meetLink,\n\n  meeting_title:\n    airtableFields['Meeting Title'] ||\n    calendar.summary ||\n    normalized.meeting_title ||\n    '',\n\n  start_time:\n    airtableFields['Start Time'] ||\n    calendar.start?.dateTime ||\n    normalized.start_time ||\n    '',\n\n  end_time:\n    airtableFields['End Time'] ||\n    calendar.end?.dateTime ||\n    normalized.end_time ||\n    '',\n\n  timezone:\n    airtableFields['Timezone'] ||\n    calendar.start?.timeZone ||\n    normalized.timezone ||\n    'Asia/Kolkata',\n\n  customer_name:\n    airtableFields['Customer Name'] ||\n    normalized.full_name ||\n    '',\n\n  email:\n    airtableFields['Customer Email'] ||\n    normalized.email ||\n    '',\n\n  phone:\n    airtableFields['Customer Phone'] ||\n    normalized.phone ||\n    '',\n\n  company:\n    normalized.company || '',\n\n  call_id:\n    normalized.call_id || ''\n};\n\nreturn {\n  json: {\n    results: [\n      {\n        toolCallId: normalized.tool_call_id || '',\n        result: JSON.stringify(resultData)\n      }\n    ]\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2096,
+        640
+      ],
+      "id": "ec05174c-c07a-4409-96bf-3ec4ba80b32a",
+      "name": "Format Vapi Booking Success"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const data = $json || {};\nconst normalized = $('Normalize Booking Data').first().json || {};\n\nconst resultData = {\n  success: true,\n  appointment_booked: false,\n  slot_available: false,\n  message:\n    data.message ||\n    'The selected time is unavailable. Please choose another time.',\n  requested_start_time:\n    data.requested_start_time ||\n    normalized.start_time ||\n    '',\n  requested_end_time:\n    data.requested_end_time ||\n    normalized.end_time ||\n    '',\n  timezone:\n    data.timezone ||\n    normalized.timezone ||\n    'Asia/Kolkata',\n  call_id:\n    data.call_id ||\n    normalized.call_id ||\n    ''\n};\n\nreturn {\n  json: {\n    results: [\n      {\n        toolCallId: normalized.tool_call_id || '',\n        result: JSON.stringify(resultData)\n      }\n    ]\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1792,
+        144
+      ],
+      "id": "5ff21612-89ca-4fb4-8e88-4cec4cce1ea2",
+      "name": "Format Vapi Slot Unavailable"
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appq3RCPs0Ot98NcE",
+          "mode": "list",
+          "cachedResultName": "VoxAssist AI CRM",
+          "cachedResultUrl": "https://airtable.com/appq3RCPs0Ot98NcE"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblwMtRaPATEpKvhN",
+          "mode": "list",
+          "cachedResultName": "Appointments",
+          "cachedResultUrl": "https://airtable.com/appq3RCPs0Ot98NcE/tblwMtRaPATEpKvhN"
+        },
+        "filterByFormula": "={{  (() => {    const d = $('Normalize Booking Data').item.json;    const email = String(d.email || '').replace(/\"/g, '\\\\\"');    const phone = String(d.phone || '').replace(/\"/g, '\\\\\"');    const start = String(d.start_time || '').replace(/\"/g, '\\\\\"');    const contactCondition =      email && phone        ? `OR(LOWER(TRIM({Customer Email}))=LOWER(TRIM(\"${email}\")),{Customer Phone}=\"${phone}\")`        : email          ? `LOWER(TRIM({Customer Email}))=LOWER(TRIM(\"${email}\"))`          : `{Customer Phone}=\"${phone}\"`;    return `AND(${contactCondition},IS_SAME({Start Time},DATETIME_PARSE(\"${start}\"),'minute'),NOT({Status}=\"Cancelled\"))`;  })()}}",
+        "returnAll": false,
+        "limit": 1,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        784,
+        464
+      ],
+      "id": "6a943899-38a7-4a07-9d4d-86fbf34cba64",
+      "name": "Search records",
+      "alwaysOutputData": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "N90SRp0yDZD0WoTL",
+          "name": "Airtable account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "1148c074-3dbd-4421-b95a-e8e0d96abfa6",
+              "leftValue": "={{ Boolean($json.id) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        976,
+        464
+      ],
+      "id": "3cd04175-6953-45db-bd67-1ad39b45b2d3",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const normalized = $('Normalize Booking Data').first().json || {};\nconst record = $json || {};\nconst fields = record.fields || record;\n\nconst resultData = {\n  success: true,\n  appointment_booked: true,\n  duplicate_prevented: true,\n  existing_appointment: true,\n  message: 'This appointment is already booked.',\n  appointment_record_id: record.id || '',\n  appointment_id: fields['Appointment ID'] || '',\n  calendar_event_id: fields['Google Calendar Event ID'] || '',\n  google_meet_link: fields['Google Meet Link'] || '',\n  meeting_title:\n    fields['Meeting Title'] ||\n    normalized.meeting_title ||\n    '',\n  start_time:\n    fields['Start Time'] ||\n    normalized.start_time ||\n    '',\n  end_time:\n    fields['End Time'] ||\n    normalized.end_time ||\n    '',\n  timezone:\n    fields['Timezone'] ||\n    normalized.timezone ||\n    'Asia/Kolkata',\n  customer_name:\n    fields['Customer Name'] ||\n    normalized.full_name ||\n    '',\n  email:\n    fields['Customer Email'] ||\n    normalized.email ||\n    '',\n  phone:\n    fields['Customer Phone'] ||\n    normalized.phone ||\n    ''\n};\n\nreturn {\n  json: {\n    results: [\n      {\n        toolCallId: normalized.tool_call_id || '',\n        result: JSON.stringify(resultData)\n      }\n    ]\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1184,
+        368
+      ],
+      "id": "88632730-2c51-47fa-87fe-4325ce183002",
+      "name": "Format Existing Appointment"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1392,
+        368
+      ],
+      "id": "1bdf3e17-e77f-4bd0-a324-7f82ee61e633",
+      "name": "Return Existing Appointment"
+    }
+  ],
+  "connections": {
+    "Vapi Booking Webhook": {
+      "main": [
+        [
+          {
+            "node": "Normalize Booking Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Booking Data": {
+      "main": [
+        [
+          {
+            "node": "Validate Booking",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Booking": {
+      "main": [
+        [
+          {
+            "node": "Search records",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Validation Error Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Calendar Availability": {
+      "main": [
+        [
+          {
+            "node": "Check Slot Available",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Slot Available": {
+      "main": [
+        [
+          {
+            "node": "Create Calendar Event",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Vapi Slot Unavailable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Calendar Event": {
+      "main": [
+        [
+          {
+            "node": "Save to Airtable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save to Airtable": {
+      "main": [
+        [
+          {
+            "node": "Format Vapi Booking Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Vapi Booking Success": {
+      "main": [
+        [
+          {
+            "node": "Success Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Vapi Slot Unavailable": {
+      "main": [
+        [
+          {
+            "node": "Slot Unavailable Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search records": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Format Existing Appointment",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check Calendar Availability",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Existing Appointment": {
+      "main": [
+        [
+          {
+            "node": "Return Existing Appointment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "baecae46d7407b7a5a542541a6e3be23671d56ffc908bf2e3b3e8895355222c8"
+  }
+}

@@ -1,0 +1,258 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "SmartLead AI Knowledge Upload",
+        "formDescription": "Upload a TXT file to add to the SmartLead knowledge base. The document will be automatically processed and stored in Pinecone.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Knowledge File",
+              "fieldType": "file",
+              "fieldName": "knowledge_file",
+              "multipleFiles": false,
+              "acceptFileTypes": ".txt",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Document ID",
+              "fieldName": "document_id",
+              "placeholder": "smartlead-kb-v1",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Document Name",
+              "fieldName": "document_name",
+              "placeholder": "SmartLead_AI_Knowledge_Base_v1.txt",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Category",
+              "fieldName": "category",
+              "placeholder": "company-knowledge",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Version",
+              "fieldName": "version",
+              "placeholder": "e.g., 1.0",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Business ID",
+              "fieldName": "business_id",
+              "placeholder": "e.g., BUSI-123",
+              "requiredField": true
+            }
+          ]
+        },
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "6dd61a12-cb81-4b3b-9937-7507ae1006f8",
+      "name": "Upload Knowledge Document",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        240,
+        304
+      ],
+      "webhookId": "a73e6443-8541-43bb-859a-ab508fb5a8d7"
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "pineconeIndex": {
+          "__rl": true,
+          "mode": "list",
+          "value": "smartlead-knowledge"
+        },
+        "options": {
+          "pineconeNamespace": "smartlead"
+        }
+      },
+      "id": "e4229a95-d1c9-4998-85b2-d8558ce5bfda",
+      "name": "Store in Pinecone",
+      "type": "@n8n/n8n-nodes-langchain.vectorStorePinecone",
+      "typeVersion": 1.3,
+      "position": [
+        496,
+        304
+      ],
+      "credentials": {
+        "pineconeApi": {
+          "id": "EFBGXGZPJVrnOlgO",
+          "name": "Pinecone account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "dataType": "binary",
+        "binaryMode": "specificField",
+        "loader": "textLoader",
+        "binaryDataKey": "knowledge_file",
+        "textSplittingMode": "custom",
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "document_id",
+                "value": "={{ $json.document_id }}"
+              },
+              {
+                "name": "document_name",
+                "value": "={{ $json.document_name }}"
+              },
+              {
+                "name": "category",
+                "value": "={{ $json.category }}"
+              },
+              {
+                "name": "version",
+                "value": "={{ $json.version }}"
+              },
+              {
+                "name": "business_id",
+                "value": "={{ $json.business_id }}"
+              },
+              {
+                "name": "status",
+                "value": "active"
+              },
+              {
+                "name": "source_type",
+                "value": "official_knowledge_base"
+              },
+              {
+                "name": "uploaded_at",
+                "value": "={{ $now.toISO() }}"
+              }
+            ]
+          }
+        }
+      },
+      "id": "cf8cddf3-50dd-4a5a-bbcc-bd4be95d8736",
+      "name": "Load Document",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        592,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "chunkOverlap": 150,
+        "options": {}
+      },
+      "id": "f7374191-8350-4c73-8f51-5bdf40f9af83",
+      "name": "Chunk Text",
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        672,
+        736
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "dimensions": 1536
+        }
+      },
+      "id": "14fd9d26-031e-4354-b762-ecad7d4edc64",
+      "name": "OpenAI Embeddings",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        464,
+        528
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "oKtKEmEr8bMuVffF",
+          "name": "n8n free OpenAI API credits"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "completionTitle": "Knowledge Document Uploaded",
+        "completionMessage": "The SmartLead AI document was successfully processed and inserted into Pinecone.",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 2.5,
+      "position": [
+        848,
+        304
+      ],
+      "id": "954193f8-4be4-47b2-b89a-93d19f76c6de",
+      "name": "Show Upload Success",
+      "webhookId": "69f40f73-142d-4f7c-80c6-b0ac36650c06"
+    }
+  ],
+  "connections": {
+    "Upload Knowledge Document": {
+      "main": [
+        [
+          {
+            "node": "Store in Pinecone",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store in Pinecone": {
+      "main": [
+        [
+          {
+            "node": "Show Upload Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Document": {
+      "ai_document": [
+        [
+          {
+            "node": "Store in Pinecone",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chunk Text": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Load Document",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Embeddings": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Store in Pinecone",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "instanceId": "baecae46d7407b7a5a542541a6e3be23671d56ffc908bf2e3b3e8895355222c8"
+  }
+}

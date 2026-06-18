@@ -1,0 +1,1249 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "vapi-call-completed",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "76eb6f58-b4ee-4ec2-89f8-20f7d4e5662a",
+      "name": "Vapi Call Completed",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        240,
+        288
+      ],
+      "webhookId": "ba22aa87-8d2e-4c91-9826-d0e9dad2fbe3"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.is_valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              },
+              "id": "fb819d9e-81bf-47a6-a7f0-a41330ca664f"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "c93d6683-613d-4bef-a94c-beffb8074260",
+      "name": "Validate Required Fields",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        688,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Analyze this completed SmartLead AI voice call using only the transcript and metadata. Do not invent facts. Return structured JSON only.\n\nTranscript:\n{{ $json.transcript }}\n\nExisting Vapi summary:\n{{ $json.vapi_summary }}\n\nEnded reason:\n{{ $json.ended_reason }}\n\nReturn:\nsummary: 2-4 factual sentences\nintent: short label\nsentiment: Positive, Neutral, Negative, or Mixed\noutcome: Qualified, Follow-up Required, Appointment Booked, Support Ticket Created, Transferred to Human, Not Interested, or Unresolved\nlead_score: integer 0-100\npriority: High, Medium, or Low\nnext_action: one practical action\nhuman_transfer: boolean\ntransfer_reason: string\nappointment_booked: boolean\nrag_questions: important business-specific questions discussed, comma-separated\nunanswered_questions: genuinely unanswered questions only, comma-separated; empty string when none\nrag_confidence: number 0-1\ntool_calls_used: comma-separated string\nquality_score: integer 0-100\n\nRules:\n\n* Use Unresolved when the outcome is not clearly confirmed.\n* Set human_transfer true only when transfer or escalation is supported by the call.\n* Set appointment_booked true only when booking is clearly confirmed.\n* Never claim a tool or action succeeded without evidence.\n* Before adding any unanswered question, check the full transcript and Vapi summary.\n* Do not include questions already answered elsewhere in the call.\n* Do not invent follow-up questions that were never asked or needed.\n* If the caller provides budget, timeline, requirement, or booking confirmation, do not mark those topics unanswered.\n* If unanswered_questions is empty, rag_confidence should normally be 0.80 or higher.\n* Use rag_confidence below 0.60 only when a genuine unresolved or unsupported business question remains.\n* Before returning JSON, verify every unanswered question is truly unanswered.\n",
+        "hasOutputParser": true,
+        "batching": {}
+      },
+      "id": "c7401212-f9d7-4e6c-a4ab-27a7986552e9",
+      "name": "Analyze Call Transcript",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        912,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "model": "llama-3.3-70b-versatile",
+        "options": {
+          "maxTokensToSample": 2048,
+          "temperature": 0.1
+        }
+      },
+      "id": "3b2b61ec-ce39-47b8-a02c-781fc46149aa",
+      "name": "Groq Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        928,
+        256
+      ],
+      "credentials": {
+        "groqApi": {
+          "id": "JVqQikTG0HJOChHM",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\"summary\":\"2-4 factual sentences\",\"intent\":\"short label\",\"sentiment\":\"Positive\",\"outcome\":\"Qualified\",\"lead_score\":75,\"priority\":\"Medium\",\"next_action\":\"one practical action\",\"human_transfer\":false,\"transfer_reason\":\"\",\"appointment_booked\":false,\"rag_questions\":\"important knowledge questions\",\"unanswered_questions\":\"\",\"rag_confidence\":0.85,\"tool_calls_used\":\"tool1, tool2\",\"quality_score\":85}"
+      },
+      "id": "6d54490d-9605-449d-9260-0251942b8c8a",
+      "name": "Analysis Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1056,
+        256
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "value": "appq3RCPs0Ot98NcE",
+          "mode": "list",
+          "cachedResultName": "VoxAssist AI CRM",
+          "cachedResultUrl": "https://airtable.com/appq3RCPs0Ot98NcE"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblLAx142RIKAo83d",
+          "mode": "list",
+          "cachedResultName": "Knowledge Gaps",
+          "cachedResultUrl": "https://airtable.com/appq3RCPs0Ot98NcE/tblLAx142RIKAo83d"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Question": "={{ $json.unanswered_questions || \"Low-confidence answer detected during call\" }}",
+            "Voice Call": "={{ [$json.voice_call_record_id] }}",
+            "Lead": "={{ $json.lead_record_id }}",
+            "Business": "={{ $json.business_record_id }}",
+            "Caller Intent": "={{ $json.intent }}",
+            "Agent Response": "={{ $json.summary }}",
+            "Retrieval Confidence": "={{ $json.rag_confidence }}",
+            "Requires Human Review": true,
+            "Status": "Needs Review",
+            "Category": "={{ $json.intent || 'General' }}",
+            "Retrieved Answer": "={{ $json.vapi_summary }}",
+            "Source Document Needed": "={{ $json.unanswered_questions ? 'Add or update knowledge-base content covering the unanswered customer questions.' : '' }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Knowledge Gap ID",
+              "displayName": "Knowledge Gap ID",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": false
+            },
+            {
+              "id": "Question",
+              "displayName": "Question",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Voice Call",
+              "displayName": "Voice Call",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "array",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Lead",
+              "displayName": "Lead",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "array",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Business",
+              "displayName": "Business",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "array",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Category",
+              "displayName": "Category",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Caller Intent",
+              "displayName": "Caller Intent",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Retrieved Answer",
+              "displayName": "Retrieved Answer",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Agent Response",
+              "displayName": "Agent Response",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Retrieval Confidence",
+              "displayName": "Retrieval Confidence",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Requires Human Review",
+              "displayName": "Requires Human Review",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "boolean",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Suggested Answer",
+              "displayName": "Suggested Answer",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Source Document Needed",
+              "displayName": "Source Document Needed",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "New",
+                  "value": "New"
+                },
+                {
+                  "name": "Needs Review",
+                  "value": "Needs Review"
+                },
+                {
+                  "name": "Approved",
+                  "value": "Approved"
+                },
+                {
+                  "name": "Answer Added",
+                  "value": "Answer Added"
+                },
+                {
+                  "name": "Ignored",
+                  "value": "Ignored"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Reviewed By",
+              "displayName": "Reviewed By",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Created At",
+              "displayName": "Created At",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": false
+            },
+            {
+              "id": "Reviewed At",
+              "displayName": "Reviewed At",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "id": "e403b8b7-675e-4c4a-835c-dc6d63593778",
+      "name": "Create Knowledge Gap Record",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2160,
+        48
+      ],
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "N90SRp0yDZD0WoTL",
+          "name": "Airtable account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "function isObject(value) {\n  return value !== null && typeof value === 'object' && !Array.isArray(value);\n}\n\nfunction clean(value) {\n  if (value === null || value === undefined) return '';\n\n  if (typeof value === 'string') {\n    return value.trim();\n  }\n\n  return String(value).trim();\n}\n\nfunction firstNonEmpty(...values) {\n  for (const value of values) {\n    if (value !== null && value !== undefined && clean(value) !== '') {\n      return value;\n    }\n  }\n\n  return '';\n}\n\nfunction safeStringify(value) {\n  if (value === null || value === undefined) return '';\n\n  if (typeof value === 'string') return value;\n\n  try {\n    return JSON.stringify(value);\n  } catch {\n    return '';\n  }\n}\n\nfunction validDate(value) {\n  if (!value) return null;\n\n  const date = new Date(value);\n\n  return Number.isNaN(date.getTime()) ? null : date;\n}\n\n// n8n Webhook output\nconst root = $json || {};\nconst body = isObject(root.body) ? root.body : root;\n\n// Vapi normally sends:\n// {\n//   \"message\": {\n//     \"type\": \"end-of-call-report\",\n//     \"call\": { ... }\n//   }\n// }\nconst message = isObject(body.message)\n  ? body.message\n  : isObject(root.message)\n    ? root.message\n    : body;\n\nconst call = isObject(message.call)\n  ? message.call\n  : isObject(body.call)\n    ? body.call\n    : isObject(root.call)\n      ? root.call\n      : message;\n\nconst artifact = isObject(message.artifact)\n  ? message.artifact\n  : isObject(call.artifact)\n    ? call.artifact\n    : {};\n\nconst analysis = isObject(message.analysis)\n  ? message.analysis\n  : isObject(call.analysis)\n    ? call.analysis\n    : {};\n\n// EVENT TYPE\nconst eventType = clean(\n  firstNonEmpty(\n    message.type,\n    body.type,\n    root.type,\n    message.event_type,\n    body.event_type,\n    root.event_type\n  )\n);\n\n// CALL ID\nconst callId = clean(\n  firstNonEmpty(\n    call.id,\n    call.call_id,\n    call.callId,\n    message.call_id,\n    message.callId,\n    body.call_id,\n    body.callId,\n    root.call_id,\n    root.callId\n  )\n);\n\n// TRANSCRIPT\nconst transcript = clean(\n  firstNonEmpty(\n    message.transcript,\n    artifact.transcript,\n    call.transcript,\n    body.transcript,\n    root.transcript\n  )\n);\n\n// SUMMARY\nconst vapiSummary = clean(\n  firstNonEmpty(\n    message.summary,\n    message.vapi_summary,\n    analysis.summary,\n    call.summary,\n    call.vapi_summary,\n    call.analysis?.summary,\n    body.summary,\n    body.vapi_summary,\n    root.summary,\n    root.vapi_summary\n  )\n);\n\n// END REASON\nconst endedReason = clean(\n  firstNonEmpty(\n    message.endedReason,\n    message.ended_reason,\n    call.endedReason,\n    call.ended_reason,\n    body.endedReason,\n    body.ended_reason,\n    root.endedReason,\n    root.ended_reason\n  )\n);\n\n// TIMES\nconst startedAt = clean(\n  firstNonEmpty(\n    call.startedAt,\n    call.started_at,\n    message.startedAt,\n    message.started_at,\n    body.startedAt,\n    body.started_at,\n    root.startedAt,\n    root.started_at,\n    call.createdAt\n  )\n);\n\nconst endedAt = clean(\n  firstNonEmpty(\n    call.endedAt,\n    call.ended_at,\n    message.endedAt,\n    message.ended_at,\n    body.endedAt,\n    body.ended_at,\n    root.endedAt,\n    root.ended_at,\n    call.updatedAt\n  )\n);\n\n// DURATION\nlet durationSeconds = Number(\n  firstNonEmpty(\n    call.durationSeconds,\n    call.duration_seconds,\n    call.duration,\n    message.durationSeconds,\n    message.duration_seconds,\n    body.duration_seconds,\n    root.duration_seconds,\n    0\n  )\n);\n\nif (!Number.isFinite(durationSeconds)) {\n  durationSeconds = 0;\n}\n\nconst parsedStart = validDate(startedAt);\nconst parsedEnd = validDate(endedAt);\n\nif (\n  durationSeconds <= 0 &&\n  parsedStart &&\n  parsedEnd &&\n  parsedEnd.getTime() >= parsedStart.getTime()\n) {\n  durationSeconds = Math.round(\n    (parsedEnd.getTime() - parsedStart.getTime()) / 1000\n  );\n}\n\n// CUSTOMER\nconst customer = isObject(call.customer)\n  ? call.customer\n  : isObject(message.customer)\n    ? message.customer\n    : isObject(body.customer)\n      ? body.customer\n      : {};\n\nconst phoneNumber = clean(\n  firstNonEmpty(\n    customer.number,\n    customer.phone,\n    call.phoneNumber,\n    call.phone_number,\n    message.phoneNumber,\n    message.phone_number,\n    body.phone,\n    body.phone_number,\n    root.phone,\n    root.phone_number\n  )\n);\n\nconst callerName = clean(\n  firstNonEmpty(\n    customer.name,\n    call.callerName,\n    call.caller_name,\n    message.callerName,\n    message.caller_name,\n    body.caller_name,\n    root.caller_name\n  )\n);\n\n// DIRECTION\n// Never use message.type/event type as direction.\nconst rawDirection = clean(\n  firstNonEmpty(\n    call.direction,\n    message.direction,\n    body.direction,\n    root.direction,\n    call.type\n  )\n).toLowerCase();\n\nlet direction = '';\n\nif (\n  rawDirection === 'inbound' ||\n  rawDirection.includes('inbound')\n) {\n  direction = 'Inbound';\n} else if (\n  rawDirection === 'outbound' ||\n  rawDirection.includes('outbound')\n) {\n  direction = 'Outbound';\n}\n\n// For direct Hoppscotch testing, default to Inbound only when direction\n// was not provided and this is a test end-of-call event.\nif (\n  !direction &&\n  eventType === 'test-end-of-call-report'\n) {\n  direction = 'Inbound';\n}\n\n// STATUS\nconst rawStatus = clean(\n  firstNonEmpty(\n    call.status,\n    message.status,\n    body.status,\n    root.status\n  )\n).toLowerCase();\n\nlet status = '';\n\nif (\n  eventType === 'end-of-call-report' ||\n  eventType === 'test-end-of-call-report' ||\n  ['ended', 'completed', 'finished'].includes(rawStatus)\n) {\n  status = 'Completed';\n} else if (rawStatus.includes('fail')) {\n  status = 'Failed';\n} else if (rawStatus.includes('progress')) {\n  status = 'In Progress';\n} else if (rawStatus.includes('start')) {\n  status = 'Started';\n}\n\n// RECORDING URL\nconst recordingUrl = clean(\n  firstNonEmpty(\n    message.recordingUrl,\n    message.recording_url,\n    artifact.recordingUrl,\n    artifact.recording_url,\n    artifact.stereoRecordingUrl,\n    artifact.monoRecordingUrl,\n    call.recordingUrl,\n    call.recording_url,\n    body.recording_url,\n    root.recording_url\n  )\n);\n\n// IDENTIFIERS\nconst assistantId = clean(\n  firstNonEmpty(\n    call.assistantId,\n    call.assistant_id,\n    message.assistantId,\n    message.assistant_id,\n    body.assistant_id,\n    root.assistant_id\n  )\n);\n\nconst phoneNumberId = clean(\n  firstNonEmpty(\n    call.phoneNumberId,\n    call.phone_number_id,\n    message.phoneNumberId,\n    message.phone_number_id,\n    body.phone_number_id,\n    root.phone_number_id\n  )\n);\n\nconst twilioCallSid = clean(\n  firstNonEmpty(\n    call.transport?.providerCallId,\n    call.transport?.callSid,\n    call.twilioCallSid,\n    call.twilio_call_sid,\n    message.twilioCallSid,\n    message.twilio_call_sid,\n    body.twilio_call_sid,\n    root.twilio_call_sid\n  )\n);\n\n// COST\nlet cost = Number(\n  firstNonEmpty(\n    call.cost,\n    message.cost,\n    body.cost,\n    root.cost,\n    call.estimated_cost,\n    0\n  )\n);\n\nif (!Number.isFinite(cost)) {\n  cost = 0;\n}\n\n// METADATA / LINKED AIRTABLE RECORD IDS\nconst metadata = {\n  ...(isObject(call.metadata) ? call.metadata : {}),\n  ...(isObject(message.metadata) ? message.metadata : {}),\n  ...(isObject(body.metadata) ? body.metadata : {}),\n};\n\nconst leadRecordId = clean(\n  firstNonEmpty(\n    metadata.lead_record_id,\n    metadata.leadRecordId,\n    customer.lead_record_id,\n    customer.leadRecordId,\n    call.lead_record_id,\n    body.lead_record_id,\n    root.lead_record_id\n  )\n);\n\nconst businessRecordId = clean(\n  firstNonEmpty(\n    metadata.business_record_id,\n    metadata.businessRecordId,\n    customer.business_record_id,\n    customer.businessRecordId,\n    call.business_record_id,\n    body.business_record_id,\n    root.business_record_id\n  )\n);\n\n// TOOL DATA\nconst toolCallId = clean(\n  firstNonEmpty(\n    message.toolCallId,\n    message.tool_call_id,\n    body.tool_call_id,\n    root.tool_call_id\n  )\n);\n\nconst rawToolCalls = safeStringify(\n  firstNonEmpty(\n    message.toolCalls,\n    message.toolCallList,\n    artifact.toolCalls,\n    artifact.messages,\n    body.tool_calls,\n    root.tool_calls\n  )\n);\n\n// VALIDATION\nconst acceptedEventTypes = [\n  'end-of-call-report',\n  'test-end-of-call-report',\n];\n\nconst isValid =\n  callId !== '' &&\n  acceptedEventTypes.includes(eventType);\n\nconst missingFields = [];\n\nif (!callId) {\n  missingFields.push('call_id');\n}\n\nif (!acceptedEventTypes.includes(eventType)) {\n  missingFields.push('event_type');\n}\n\nreturn {\n  json: {\n    event_type: eventType,\n    call_id: callId,\n    phone_number: phoneNumber,\n    caller_name: callerName,\n    direction,\n    status,\n    started_at: startedAt,\n    ended_at: endedAt,\n    duration_seconds: durationSeconds,\n    transcript,\n    vapi_summary: vapiSummary,\n    recording_url: recordingUrl,\n    ended_reason: endedReason,\n    assistant_id: assistantId,\n    phone_number_id: phoneNumberId,\n    twilio_call_sid: twilioCallSid,\n    lead_record_id: leadRecordId,\n    business_record_id: businessRecordId,\n    tool_call_id: toolCallId,\n    raw_tool_calls: rawToolCalls,\n    cost,\n    received_at: new Date().toISOString(),\n    is_valid: isValid,\n    missing_fields: missingFields,\n    validation_message: isValid\n      ? 'End-of-call report validated successfully.'\n      : 'A valid Vapi end-of-call report with call ID is required.',\n    raw_data: message,\n  },\n}\n\n"
+      },
+      "id": "58951cd0-16ac-4caf-b888-9c2a295dc9e9",
+      "name": "Normalize Call Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        464,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const normalized = $(\"Normalize Call Report\").item.json;\nconst analysis = $(\"Analyze Call Transcript\").item.json.output;\n\nconst leadRecordId = normalized.lead_record_id;\nconst businessRecordId = normalized.business_record_id;\n\nconst leadArray = (leadRecordId && leadRecordId.startsWith(\"rec\")) ? [leadRecordId] : [];\nconst businessArray = (businessRecordId && businessRecordId.startsWith(\"rec\")) ? [businessRecordId] : [];\n\nconst knowledgeGapFound = (analysis.unanswered_questions && analysis.unanswered_questions.trim() !== \"\") || (analysis.rag_confidence < 0.60);\n\nreturn {\n  json: {\n    call_id: normalized.call_id || \"\",\n    lead_record_id: leadArray,\n    business_record_id: businessArray,\n    phone_number: normalized.phone_number || \"\",\n    caller_name: normalized.caller_name || \"\",\n    direction: normalized.direction || \"inbound\",\n    started_at: normalized.started_at || \"\",\n    ended_at: normalized.ended_at || \"\",\n    duration_seconds: normalized.duration_seconds || 0,\n    transcript: normalized.transcript || \"\",\n    summary: analysis.summary || \"\",\n    intent: analysis.intent || \"\",\n    sentiment: analysis.sentiment || \"Neutral\",\n    outcome: analysis.outcome || \"Unresolved\",\n    recording_url: normalized.recording_url || \"\",\n    rag_questions: analysis.rag_questions || \"\",\n    vapi_summary: normalized.vapi_summary || \"\",\n    rag_confidence: analysis.rag_confidence || 0,\n    unanswered_questions: analysis.unanswered_questions || \"\",\n    human_transfer: analysis.human_transfer || false,\n    transfer_reason: analysis.transfer_reason || \"\",\n    appointment_booked: analysis.appointment_booked || false,\n    assistant_id: normalized.assistant_id || \"\",\n    phone_number_id: normalized.phone_number_id || \"\",\n    twilio_call_sid: normalized.twilio_call_sid || \"\",\n    tool_calls_used: analysis.tool_calls_used || \"\",\n    cost: normalized.cost || 0,\n    knowledge_gap_found: knowledgeGapFound,\n    lead_score: analysis.lead_score || 0,\n    priority: analysis.priority || \"Medium\",\n    next_action: analysis.next_action || \"\",\n    quality_score: analysis.quality_score || 0,\n    call_record_id: \"\",\n    created_at: new Date().toISOString()\n  }\n};"
+      },
+      "id": "cb27a854-8b3c-4056-85ad-d2583d642951",
+      "name": "Prepare Call Records",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1264,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "value": "appq3RCPs0Ot98NcE",
+          "mode": "list",
+          "cachedResultName": "VoxAssist AI CRM",
+          "cachedResultUrl": "https://airtable.com/appq3RCPs0Ot98NcE"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblG8dlaT1xwefZG6",
+          "mode": "list",
+          "cachedResultName": "Voice Calls",
+          "cachedResultUrl": "https://airtable.com/appq3RCPs0Ot98NcE/tblG8dlaT1xwefZG6"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Human Transfer": "={{ $json.human_transfer }}",
+            "Appointment Booked": "={{ $json.appointment_booked }}",
+            "Duration Seconds": "={{ $json.duration_seconds }}",
+            "RAG Confidence": "={{ $json.rag_confidence }}",
+            "Tool Success Rate": 0,
+            "Estimated Call Cost": 0,
+            "Call ID": "={{ $json.call_id }}",
+            "Phone Number": "={{ $json.phone_number }}",
+            "Caller Name": "={{ $json.caller_name }}",
+            "Direction": "={{ $('Validate Required Fields').item.json.raw_data.direction }}",
+            "Started At": "={{ $json.started_at }}",
+            "Ended At": "={{ $json.ended_at }}",
+            "Transcript": "={{ $json.transcript }}",
+            "Summary": "={{ $json.summary }}",
+            "Intent": "={{ $json.intent }}",
+            "Sentiment": "={{ $json.sentiment }}",
+            "Outcome": "={{ $json.outcome }}",
+            "Recording URL": "={{ $json.recording_url }}",
+            "RAG Questions Asked": "={{ $json.rag_questions }}",
+            "RAG Answer Summary": "={{ $json.vapi_summary }}",
+            "Transfer Reason": "={{ $json.transfer_reason }}",
+            "Unanswered Questions": "={{ $json.unanswered_questions }}",
+            "Vapi Assistant ID": "={{ $json.assistant_id }}",
+            "Vapi Phone Number ID": "={{ $json.phone_number_id }}",
+            "Twilio Call SID": "={{ $json.twilio_call_sid }}",
+            "Tool Calls Used": "={{ $json.tool_calls_used }}",
+            "Status": "Completed"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Call ID",
+              "displayName": "Call ID",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Lead",
+              "displayName": "Lead",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "array",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Business",
+              "displayName": "Business",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "array",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Phone Number",
+              "displayName": "Phone Number",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Caller Name",
+              "displayName": "Caller Name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Direction",
+              "displayName": "Direction",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "Inbound",
+                  "value": "Inbound"
+                },
+                {
+                  "name": "Outbound",
+                  "value": "Outbound"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "Started",
+                  "value": "Started"
+                },
+                {
+                  "name": "In Progress",
+                  "value": "In Progress"
+                },
+                {
+                  "name": "Completed",
+                  "value": "Completed"
+                },
+                {
+                  "name": "Failed",
+                  "value": "Failed"
+                },
+                {
+                  "name": "Transferred",
+                  "value": "Transferred"
+                },
+                {
+                  "name": "No Answer",
+                  "value": "No Answer"
+                },
+                {
+                  "name": "Busy",
+                  "value": "Busy"
+                },
+                {
+                  "name": "Voicemail",
+                  "value": "Voicemail"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Started At",
+              "displayName": "Started At",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Ended At",
+              "displayName": "Ended At",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Duration Seconds",
+              "displayName": "Duration Seconds",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Transcript",
+              "displayName": "Transcript",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Summary",
+              "displayName": "Summary",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Intent",
+              "displayName": "Intent",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Sentiment",
+              "displayName": "Sentiment",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "Positive",
+                  "value": "Positive"
+                },
+                {
+                  "name": "Neutral",
+                  "value": "Neutral"
+                },
+                {
+                  "name": "Negative",
+                  "value": "Negative"
+                },
+                {
+                  "name": "Mixed",
+                  "value": "Mixed"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Outcome",
+              "displayName": "Outcome",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "Qualified",
+                  "value": "Qualified"
+                },
+                {
+                  "name": "Follow-up Required",
+                  "value": "Follow-up Required"
+                },
+                {
+                  "name": "Appointment Booked",
+                  "value": "Appointment Booked"
+                },
+                {
+                  "name": "Support Ticket Created",
+                  "value": "Support Ticket Created"
+                },
+                {
+                  "name": "Transferred to Human",
+                  "value": "Transferred to Human"
+                },
+                {
+                  "name": "Not Interested",
+                  "value": "Not Interested"
+                },
+                {
+                  "name": "Unresolved",
+                  "value": "Unresolved"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Recording URL",
+              "displayName": "Recording URL",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "RAG Questions Asked",
+              "displayName": "RAG Questions Asked",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "RAG Answer Summary",
+              "displayName": "RAG Answer Summary",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "RAG Confidence",
+              "displayName": "RAG Confidence",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Unanswered Questions",
+              "displayName": "Unanswered Questions",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Human Transfer",
+              "displayName": "Human Transfer",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "boolean",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Transfer Reason",
+              "displayName": "Transfer Reason",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Appointment Booked",
+              "displayName": "Appointment Booked",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "boolean",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Appointment",
+              "displayName": "Appointment",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "array",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Support Ticket",
+              "displayName": "Support Ticket",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "array",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Vapi Assistant ID",
+              "displayName": "Vapi Assistant ID",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Vapi Phone Number ID",
+              "displayName": "Vapi Phone Number ID",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Twilio Call SID",
+              "displayName": "Twilio Call SID",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Tool Calls Used",
+              "displayName": "Tool Calls Used",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Tool Success Rate",
+              "displayName": "Tool Success Rate",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Estimated Call Cost",
+              "displayName": "Estimated Call Cost",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "number",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Error Message",
+              "displayName": "Error Message",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Created At",
+              "displayName": "Created At",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": true
+            },
+            {
+              "id": "Last Modified",
+              "displayName": "Last Modified",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": true
+            },
+            {
+              "id": "Knowledge Gaps",
+              "displayName": "Knowledge Gaps",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "array",
+              "readOnly": false,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "id": "ad32652d-d6cc-4c5c-ad13-09cc3010c5cd",
+      "name": "Create Voice Call Record",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1488,
+        144
+      ],
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "N90SRp0yDZD0WoTL",
+          "name": "Airtable account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const preparedData = $(\"Prepare Call Records\").item.json;\nconst airtableRecord = $input.item.json;\nconst voiceCallRecordId = airtableRecord.id || \"\";\n\nreturn {\n  json: {\n    ...preparedData,\n    voice_call_record_id: voiceCallRecordId\n  }\n};"
+      },
+      "id": "6bbd8f0d-1ba0-45a3-bff8-1ad7053a1147",
+      "name": "Store Voice Call Record ID",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1712,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.knowledge_gap_found }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              },
+              "id": "31b4232e-bb09-4ceb-9962-787bcbb73dfc"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "31d6ff60-12b3-47b4-86b4-41a69175b91b",
+      "name": "Knowledge Gap Found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1936,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const data = $(\"Store Voice Call Record ID\").item.json;\n\nreturn {\n  json: {\n    success: true,\n    call_processed: true,\n    message: \"Completed call processed successfully.\",\n    call_id: data.call_id || \"\",\n    voice_call_record_id: data.voice_call_record_id || \"\",\n    knowledge_gap_created: true,\n    summary: data.summary || \"\",\n    intent: data.intent || \"\",\n    sentiment: data.sentiment || \"\",\n    outcome: data.outcome || \"\",\n    lead_score: data.lead_score || 0,\n    priority: data.priority || \"\",\n    next_action: data.next_action || \"\",\n    human_transfer: data.human_transfer || false,\n    appointment_booked: data.appointment_booked || false,\n    rag_confidence: data.rag_confidence || 0,\n    unanswered_questions: data.unanswered_questions || \"\"\n  }\n};"
+      },
+      "id": "31f55333-1eb1-44ff-8939-7041641acd4f",
+      "name": "Format Success With Gap",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2384,
+        48
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "3aef7aa6-a9f8-4aca-97f8-8473de0ecb72",
+      "name": "Success Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2608,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const data = $input.item.json;\n\nreturn {\n  json: {\n    success: true,\n    call_processed: true,\n    message: \"Completed call processed successfully.\",\n    call_id: data.call_id || \"\",\n    voice_call_record_id: data.voice_call_record_id || \"\",\n    knowledge_gap_created: false,\n    summary: data.summary || \"\",\n    intent: data.intent || \"\",\n    sentiment: data.sentiment || \"\",\n    outcome: data.outcome || \"\",\n    lead_score: data.lead_score || 0,\n    priority: data.priority || \"\",\n    next_action: data.next_action || \"\",\n    human_transfer: data.human_transfer || false,\n    appointment_booked: data.appointment_booked || false,\n    rag_confidence: data.rag_confidence || 0,\n    unanswered_questions: data.unanswered_questions || \"\"\n  }\n};"
+      },
+      "id": "b4696185-447f-4e8e-b362-85e81ea02b60",
+      "name": "Format Success No Gap",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2384,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const data = $input.item.json;\nconst callId = data.call_id || \"\";\n\nlet validationMessage = \"Missing required fields: \";\nconst missing = [];\nif (!data.call_id) missing.push(\"call_id\");\nif (!data.transcript) missing.push(\"transcript\");\nvalidationMessage += missing.join(\", \");\n\nreturn {\n  json: {\n    success: false,\n    call_processed: false,\n    message: validationMessage,\n    call_id: callId\n  }\n};"
+      },
+      "id": "874c11f7-fc88-4cb4-89eb-889bc6461244",
+      "name": "Prepare Invalid Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        976,
+        432
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "f02f44b7-f463-4f02-b324-9f5f4f2c0407",
+      "name": "Invalid Response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1264,
+        432
+      ]
+    }
+  ],
+  "connections": {
+    "Vapi Call Completed": {
+      "main": [
+        [
+          {
+            "node": "Normalize Call Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Required Fields": {
+      "main": [
+        [
+          {
+            "node": "Analyze Call Transcript",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Invalid Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze Call Transcript": {
+      "main": [
+        [
+          {
+            "node": "Prepare Call Records",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Analyze Call Transcript",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analysis Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Analyze Call Transcript",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Knowledge Gap Record": {
+      "main": [
+        [
+          {
+            "node": "Format Success With Gap",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Call Report": {
+      "main": [
+        [
+          {
+            "node": "Validate Required Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Call Records": {
+      "main": [
+        [
+          {
+            "node": "Create Voice Call Record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Voice Call Record": {
+      "main": [
+        [
+          {
+            "node": "Store Voice Call Record ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store Voice Call Record ID": {
+      "main": [
+        [
+          {
+            "node": "Knowledge Gap Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Knowledge Gap Found?": {
+      "main": [
+        [
+          {
+            "node": "Create Knowledge Gap Record",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Success No Gap",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Success With Gap": {
+      "main": [
+        [
+          {
+            "node": "Success Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Success No Gap": {
+      "main": [
+        [
+          {
+            "node": "Success Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Invalid Response": {
+      "main": [
+        [
+          {
+            "node": "Invalid Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "instanceId": "baecae46d7407b7a5a542541a6e3be23671d56ffc908bf2e3b3e8895355222c8"
+  }
+}

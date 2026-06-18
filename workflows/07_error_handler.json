@@ -1,0 +1,1089 @@
+{
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "68159868-e059-4473-8d2e-a0d4d4a34ba3",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        240,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst errorData = items[0].json;\n\nconst execution = errorData.execution || {};\nconst workflow = errorData.workflow || {};\nconst error = execution.error || {};\nconst node = execution.lastNodeExecuted || {};\n\nconst executionId = execution.id || \"unknown\";\nconst workflowId = workflow.id || \"unknown\";\nconst instanceUrl = \"https://voxassist.app.n8n.cloud\";\nconst executionUrl = executionId !== \"unknown\" ? `${instanceUrl}/workflow/${workflowId}/executions/${executionId}` : \"\";\n\nreturn [{\n  json: {\n    workflow_name: workflow.name || \"Unknown Workflow\",\n    workflow_id: workflowId,\n    execution_id: executionId,\n    execution_url: executionUrl,\n    execution_mode: execution.mode || \"unknown\",\n    failed_node_name: node || \"Unknown Node\",\n    failed_node_type: \"\",\n    error_name: error.name || \"Error\",\n    error_message: error.message || \"No error message\",\n    error_description: error.description || \"\",\n    stack_trace: error.stack || \"\",\n    started_at: execution.startedAt || new Date().toISOString(),\n    stopped_at: execution.stoppedAt || new Date().toISOString(),\n    received_at: new Date().toISOString(),\n    raw_error: JSON.stringify(errorData)\n  }\n}];"
+      },
+      "id": "36d2b4fe-9376-45d0-ab8d-695daaa21a32",
+      "name": "Normalize Error Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        464,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "or",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.error_message }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            },
+            {
+              "leftValue": "={{ $json.execution_id }}",
+              "rightValue": "unknown",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "baf2d6c6-43cb-43ee-9fd6-41c2e247fbb5",
+      "name": "Has Valid Error Data?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        688,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst errorData = items[0].json;\n\nconst sensitivePatterns = [\n  /bearer\\s+[a-zA-Z0-9._-]{20,}/gi,\n  /api[_-]?key[s]?[\\s:=\\x22\\x27]+[a-zA-Z0-9_-]{20,}/gi,\n  /authorization[\\s:=\\x22\\x27]+[a-zA-Z0-9._-]{20,}/gi,\n  /x-api-key[\\s:=\\x22\\x27]+[a-zA-Z0-9._-]{20,}/gi,\n  /access[_-]?token[s]?[\\s:=\\x22\\x27]+[a-zA-Z0-9._-]{20,}/gi,\n  /refresh[_-]?token[s]?[\\s:=\\x22\\x27]+[a-zA-Z0-9._-]{20,}/gi,\n  /password[s]?[\\s:=\\x22\\x27]+[^\\s\\x22\\x27]{8,}/gi,\n  /pat[a-zA-Z0-9]{14,}\\.[a-zA-Z0-9]{24,}/gi,\n  /gsk_[a-zA-Z0-9]{32,}/gi,\n  /sk-[a-zA-Z0-9]{32,}/gi,\n  /SK[a-zA-Z0-9]{32,}/gi,\n  /[a-f0-9]{32,}/gi\n];\n\nfunction sanitizeText(text) {\n  if (!text) return text;\n  let sanitized = text;\n  sensitivePatterns.forEach(pattern => {\n    sanitized = sanitized.replace(pattern, \"[REDACTED]\");\n  });\n  sanitized = sanitized.replace(/([a-zA-Z0-9._%+-]{1,2})[a-zA-Z0-9._%+-]*@([a-zA-Z0-9.-]+\\.[a-zA-Z]{2,})/g, \"$1***@$2\");\n  sanitized = sanitized.replace(/\\b\\d{3}[-.]?\\d{3}[-.]?\\d{4}\\b/g, (match) => \"****\" + match.slice(-4));\n  sanitized = sanitized.replace(/([?&])(token|key|auth|secret|password)=[^&\\s]+/gi, \"$1$2=[REDACTED]\");\n  return sanitized;\n}\n\nreturn [{\n  json: {\n    workflow_name: errorData.workflow_name,\n    workflow_id: errorData.workflow_id,\n    execution_id: errorData.execution_id,\n    execution_url: errorData.execution_url,\n    execution_mode: errorData.execution_mode,\n    failed_node_name: errorData.failed_node_name,\n    failed_node_type: errorData.failed_node_type,\n    error_name: errorData.error_name,\n    error_message: sanitizeText(errorData.error_message),\n    error_description: sanitizeText(errorData.error_description),\n    stack_trace: sanitizeText(errorData.stack_trace),\n    started_at: errorData.started_at,\n    stopped_at: errorData.stopped_at,\n    received_at: errorData.received_at,\n    raw_error: sanitizeText(errorData.raw_error)\n  }\n}];"
+      },
+      "id": "e2bbb337-ff13-4e71-8b87-36320a2493ea",
+      "name": "Sanitize Sensitive Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        912,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst errorData = items[0].json;\n\nconst errorMessage = (errorData.error_message || \"\").toLowerCase();\nconst errorDescription = (errorData.error_description || \"\").toLowerCase();\nconst stackTrace = (errorData.stack_trace || \"\").toLowerCase();\nconst failedNodeName = (errorData.failed_node_name || \"\").toLowerCase();\nconst failedNodeType = (errorData.failed_node_type || \"\").toLowerCase();\nconst errorName = (errorData.error_name || \"\").toLowerCase();\n\nconst allText = `${errorMessage} ${errorDescription} ${stackTrace} ${failedNodeName} ${failedNodeType} ${errorName}`;\n\nlet severity = \"Low\";\nlet category = \"Unknown\";\nlet recommendedAction = \"Review the error details and retry the workflow.\";\n\nif (allText.includes(\"authentication\") || allText.includes(\"credential\") || allText.includes(\"unauthorized\") || allText.includes(\"401\") || allText.includes(\"403\") || allText.includes(\"[redacted]\")) {\n  severity = \"Critical\";\n  category = \"Authentication\";\n  recommendedAction = \"Check and update authentication credentials immediately.\";\n} else if (allText.includes(\"rate limit\") || allText.includes(\"429\") || allText.includes(\"too many requests\")) {\n  severity = \"Medium\";\n  category = \"Rate Limit\";\n  recommendedAction = \"Wait before retrying or increase rate limit quota.\";\n} else if (allText.includes(\"validation\") || allText.includes(\"invalid\") || allText.includes(\"required field\") || allText.includes(\"missing parameter\")) {\n  severity = \"Medium\";\n  category = \"Validation\";\n  recommendedAction = \"Verify input data format and required fields.\";\n} else if (allText.includes(\"webhook\") || allText.includes(\"hook\")) {\n  severity = \"Medium\";\n  category = \"Webhook\";\n  recommendedAction = \"Check webhook configuration and endpoint availability.\";\n} else if (allText.includes(\"airtable\") || failedNodeType.includes(\"airtable\")) {\n  severity = \"High\";\n  category = \"Airtable\";\n  recommendedAction = \"Verify Airtable base, table, and field configurations.\";\n} else if (allText.includes(\"calendar\") || allText.includes(\"google calendar\")) {\n  severity = \"Medium\";\n  category = \"Calendar\";\n  recommendedAction = \"Check calendar permissions and event data.\";\n} else if (allText.includes(\"pinecone\") || allText.includes(\"vector\")) {\n  severity = \"High\";\n  category = \"Pinecone\";\n  recommendedAction = \"Verify Pinecone index configuration and API key.\";\n} else if (allText.includes(\"openai\") || allText.includes(\"groq\") || allText.includes(\"llm\") || allText.includes(\"model\")) {\n  severity = \"High\";\n  category = \"LLM\";\n  recommendedAction = \"Check LLM API key, quota, and model availability.\";\n} else if (allText.includes(\"network\") || allText.includes(\"econnrefused\") || allText.includes(\"enotfound\") || allText.includes(\"dns\")) {\n  severity = \"Medium\";\n  category = \"Network\";\n  recommendedAction = \"Check network connectivity and endpoint URL.\";\n} else if (allText.includes(\"timeout\") || allText.includes(\"timed out\")) {\n  severity = \"Medium\";\n  category = \"Timeout\";\n  recommendedAction = \"Increase timeout settings or optimize the operation.\";\n} else if (allText.includes(\"configuration\") || allText.includes(\"not found\") || allText.includes(\"undefined\")) {\n  severity = \"High\";\n  category = \"Configuration\";\n  recommendedAction = \"Review workflow configuration and node settings.\";\n}\n\nif (allText.includes(\"repeated\") || allText.includes(\"multiple failures\") || allText.includes(\"corruption\")) {\n  severity = \"High\";\n}\n\nconst requiresImmediateAttention = (severity === \"Critical\" || severity === \"High\");\n\nconst normalizedError = errorMessage.substring(0, 50).replace(/[^a-z0-9]/g, \"_\");\nconst errorFingerprint = `${errorData.workflow_name}_${errorData.failed_node_name}_${category}_${normalizedError}`.replace(/\\s+/g, \"_\");\n\nreturn [{\n  json: {\n    ...errorData,\n    severity: severity,\n    category: category,\n    requires_immediate_attention: requiresImmediateAttention,\n    recommended_action: recommendedAction,\n    error_fingerprint: errorFingerprint\n  }\n}];"
+      },
+      "id": "cd14e3e0-70dd-464f-bdd3-5608070da00e",
+      "name": "Classify Error Severity",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1136,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.fields[\"Requires Immediate Attention\"] }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "6bf6e311-04f9-44bb-b271-dc96319a86f5",
+      "name": "Is Critical Error?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1584,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst airtableRecord = items[0].json;\nconst fields = airtableRecord.fields || {};\n\nreturn [{\n  json: {\n    success: false,\n    alert_type: \"critical\",\n    severity: fields.Severity || \"\",\n    workflow_name: fields[\"Workflow Name\"] || \"\",\n    failed_node_name: fields[\"Failed Node Name\"] || \"\",\n    error_message: fields[\"Error Message\"] || \"\",\n    recommended_action: fields[\"Recommended Action\"] || \"\",\n    execution_id: fields[\"Execution ID\"] || \"\",\n    execution_url: fields[\"Execution URL\"] || \"\",\n    error_log_record_id: airtableRecord.id || \"\",\n    received_at: fields[\"Received At\"] || \"\"\n  }\n}];"
+      },
+      "id": "a83d37e2-e219-4f10-aa59-fc3916454af4",
+      "name": "Format Critical Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1808,
+        448
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "c00ce578-49c2-421e-a43d-8a42d606ebf6",
+      "name": "Alert Ready for Notification",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2032,
+        304
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst airtableRecord = items[0].json;\nconst fields = airtableRecord.fields || {};\n\nreturn [{\n  json: {\n    success: false,\n    alert_type: \"standard\",\n    severity: fields.Severity || \"\",\n    workflow_name: fields[\"Workflow Name\"] || \"\",\n    failed_node_name: fields[\"Failed Node Name\"] || \"\",\n    error_message: fields[\"Error Message\"] || \"\",\n    recommended_action: fields[\"Recommended Action\"] || \"\",\n    execution_id: fields[\"Execution ID\"] || \"\",\n    execution_url: fields[\"Execution URL\"] || \"\",\n    error_log_record_id: airtableRecord.id || \"\",\n    received_at: fields[\"Received At\"] || \"\"\n  }\n}];"
+      },
+      "id": "5e419b62-305c-49cc-8cea-3fb4071120d7",
+      "name": "Format Standard Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1808,
+        208
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "3688417e-3f78-4037-8fdf-2c391d94efff",
+      "name": "Route to Standard Alert",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1360,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "value": "appq3RCPs0Ot98NcE",
+          "mode": "list",
+          "cachedResultName": "VoxAssist AI CRM",
+          "cachedResultUrl": "https://airtable.com/appq3RCPs0Ot98NcE"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tbl6WlbQnpEcmyMO6",
+          "mode": "list",
+          "cachedResultName": "Error Logs",
+          "cachedResultUrl": "https://airtable.com/appq3RCPs0Ot98NcE/tbl6WlbQnpEcmyMO6"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Workflow Name": "={{ $json.workflow_name }}",
+            "Workflow ID": "={{ $json.workflow_id }}",
+            "Execution ID": "={{ $json.execution_id }}",
+            "Execution URL": "={{ $json.execution_url }}",
+            "Execution Mode": "={{ $json.execution_mode }}",
+            "Failed Node Name": "={{ $json.failed_node_name }}",
+            "Failed Node Type": "={{ $json.failed_node_type }}",
+            "Error Name": "={{ $json.error_name }}",
+            "Error Message": "={{ $json.error_message }}",
+            "Error Description": "={{ $json.error_description }}",
+            "Stack Trace": "={{ $json.stack_trace }}",
+            "Severity": "={{ $json.severity }}",
+            "Category": "={{ $json.category }}",
+            "Requires Immediate Attention": "={{ $json.requires_immediate_attention }}",
+            "Recommended Action": "={{ $json.recommended_action }}",
+            "Error Fingerprint": "={{ $json.error_fingerprint }}",
+            "Started At": "={{ $json.started_at }}",
+            "Stopped At": "={{ $json.stopped_at }}",
+            "Received At": "={{ $json.received_at }}",
+            "Resolved": false
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Error ID",
+              "displayName": "Error ID",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": false
+            },
+            {
+              "id": "Workflow Name",
+              "displayName": "Workflow Name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Workflow ID",
+              "displayName": "Workflow ID",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Execution ID",
+              "displayName": "Execution ID",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Execution URL",
+              "displayName": "Execution URL",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Execution Mode",
+              "displayName": "Execution Mode",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Failed Node Name",
+              "displayName": "Failed Node Name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Failed Node Type",
+              "displayName": "Failed Node Type",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Error Name",
+              "displayName": "Error Name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Error Message",
+              "displayName": "Error Message",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Error Description",
+              "displayName": "Error Description",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Stack Trace",
+              "displayName": "Stack Trace",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Severity",
+              "displayName": "Severity",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "Critical",
+                  "value": "Critical"
+                },
+                {
+                  "name": "High",
+                  "value": "High"
+                },
+                {
+                  "name": "Medium",
+                  "value": "Medium"
+                },
+                {
+                  "name": "Low",
+                  "value": "Low"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Category",
+              "displayName": "Category",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "Authentication",
+                  "value": "Authentication"
+                },
+                {
+                  "name": "Rate Limit",
+                  "value": "Rate Limit"
+                },
+                {
+                  "name": "Validation",
+                  "value": "Validation"
+                },
+                {
+                  "name": "Webhook",
+                  "value": "Webhook"
+                },
+                {
+                  "name": "Airtable",
+                  "value": "Airtable"
+                },
+                {
+                  "name": "Calendar",
+                  "value": "Calendar"
+                },
+                {
+                  "name": "Pinecone",
+                  "value": "Pinecone"
+                },
+                {
+                  "name": "LLM",
+                  "value": "LLM"
+                },
+                {
+                  "name": "Network",
+                  "value": "Network"
+                },
+                {
+                  "name": "Timeout",
+                  "value": "Timeout"
+                },
+                {
+                  "name": "Configuration",
+                  "value": "Configuration"
+                },
+                {
+                  "name": "Unknown",
+                  "value": "Unknown"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Requires Immediate Attention",
+              "displayName": "Requires Immediate Attention",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "boolean",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Recommended Action",
+              "displayName": "Recommended Action",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Error Fingerprint",
+              "displayName": "Error Fingerprint",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Started At",
+              "displayName": "Started At",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Stopped At",
+              "displayName": "Stopped At",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Received At",
+              "displayName": "Received At",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Resolved",
+              "displayName": "Resolved",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "boolean",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Resolution Notes",
+              "displayName": "Resolution Notes",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Created At",
+              "displayName": "Created At",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "id": "dafb0652-0f7c-4000-8dd0-04a702e3fb0c",
+      "name": "Create Error Log",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1360,
+        400
+      ],
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "N90SRp0yDZD0WoTL",
+          "name": "Airtable account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "base": {
+          "__rl": true,
+          "value": "appq3RCPs0Ot98NcE",
+          "mode": "list",
+          "cachedResultName": "VoxAssist AI CRM",
+          "cachedResultUrl": "https://airtable.com/appq3RCPs0Ot98NcE"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tbl6WlbQnpEcmyMO6",
+          "mode": "list",
+          "cachedResultName": "Error Logs",
+          "cachedResultUrl": "https://airtable.com/appq3RCPs0Ot98NcE/tbl6WlbQnpEcmyMO6"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Workflow Name": "={{ $json.workflow_name }}",
+            "Workflow ID": "={{ $json.workflow_id }}",
+            "Execution ID": "={{ $json.execution_id }}",
+            "Execution URL": "={{ $json.execution_url }}",
+            "Execution Mode": "={{ $json.execution_mode }}",
+            "Failed Node Name": "={{ $json.failed_node_name }}",
+            "Failed Node Type": "={{ $json.failed_node_type }}",
+            "Error Name": "={{ $json.error_name }}",
+            "Error Message": "={{ $json.error_message }}",
+            "Error Description": "={{ $json.error_description }}",
+            "Stack Trace": "={{ $json.stack_trace }}",
+            "Severity": "Low",
+            "Category": "Unknown",
+            "Requires Immediate Attention": false,
+            "Recommended Action": "Review incomplete error data and investigate workflow execution.",
+            "Error Fingerprint": "={{ $json.workflow_name }}_{{ $json.failed_node_name }}_Unknown_invalid_data",
+            "Started At": "={{ $json.started_at }}",
+            "Stopped At": "={{ $json.stopped_at }}",
+            "Received At": "={{ $json.received_at }}",
+            "Resolved": false
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Error ID",
+              "displayName": "Error ID",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": false
+            },
+            {
+              "id": "Workflow Name",
+              "displayName": "Workflow Name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Workflow ID",
+              "displayName": "Workflow ID",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Execution ID",
+              "displayName": "Execution ID",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Execution URL",
+              "displayName": "Execution URL",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Execution Mode",
+              "displayName": "Execution Mode",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Failed Node Name",
+              "displayName": "Failed Node Name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Failed Node Type",
+              "displayName": "Failed Node Type",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Error Name",
+              "displayName": "Error Name",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Error Message",
+              "displayName": "Error Message",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Error Description",
+              "displayName": "Error Description",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Stack Trace",
+              "displayName": "Stack Trace",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Severity",
+              "displayName": "Severity",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "Critical",
+                  "value": "Critical"
+                },
+                {
+                  "name": "High",
+                  "value": "High"
+                },
+                {
+                  "name": "Medium",
+                  "value": "Medium"
+                },
+                {
+                  "name": "Low",
+                  "value": "Low"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Category",
+              "displayName": "Category",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "options",
+              "options": [
+                {
+                  "name": "Authentication",
+                  "value": "Authentication"
+                },
+                {
+                  "name": "Rate Limit",
+                  "value": "Rate Limit"
+                },
+                {
+                  "name": "Validation",
+                  "value": "Validation"
+                },
+                {
+                  "name": "Webhook",
+                  "value": "Webhook"
+                },
+                {
+                  "name": "Airtable",
+                  "value": "Airtable"
+                },
+                {
+                  "name": "Calendar",
+                  "value": "Calendar"
+                },
+                {
+                  "name": "Pinecone",
+                  "value": "Pinecone"
+                },
+                {
+                  "name": "LLM",
+                  "value": "LLM"
+                },
+                {
+                  "name": "Network",
+                  "value": "Network"
+                },
+                {
+                  "name": "Timeout",
+                  "value": "Timeout"
+                },
+                {
+                  "name": "Configuration",
+                  "value": "Configuration"
+                },
+                {
+                  "name": "Unknown",
+                  "value": "Unknown"
+                }
+              ],
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Requires Immediate Attention",
+              "displayName": "Requires Immediate Attention",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "boolean",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Recommended Action",
+              "displayName": "Recommended Action",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Error Fingerprint",
+              "displayName": "Error Fingerprint",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Started At",
+              "displayName": "Started At",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Stopped At",
+              "displayName": "Stopped At",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Received At",
+              "displayName": "Received At",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Resolved",
+              "displayName": "Resolved",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "boolean",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Resolution Notes",
+              "displayName": "Resolution Notes",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "Created At",
+              "displayName": "Created At",
+              "required": false,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "display": true,
+              "type": "string",
+              "readOnly": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "typecast": true
+        }
+      },
+      "id": "b4b8b26c-32d6-465e-a0cf-2fc4ed7e5627",
+      "name": "Create Error Log (Invalid)",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        1584,
+        160
+      ],
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "N90SRp0yDZD0WoTL",
+          "name": "Airtable account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Normalize Error Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Error Data": {
+      "main": [
+        [
+          {
+            "node": "Has Valid Error Data?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Valid Error Data?": {
+      "main": [
+        [
+          {
+            "node": "Sanitize Sensitive Data",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Route to Standard Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sanitize Sensitive Data": {
+      "main": [
+        [
+          {
+            "node": "Classify Error Severity",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify Error Severity": {
+      "main": [
+        [
+          {
+            "node": "Create Error Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Critical Error?": {
+      "main": [
+        [
+          {
+            "node": "Format Critical Alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Standard Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Critical Alert": {
+      "main": [
+        [
+          {
+            "node": "Alert Ready for Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Standard Alert": {
+      "main": [
+        [
+          {
+            "node": "Alert Ready for Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route to Standard Alert": {
+      "main": [
+        [
+          {
+            "node": "Create Error Log (Invalid)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Error Log": {
+      "main": [
+        [
+          {
+            "node": "Is Critical Error?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Error Log (Invalid)": {
+      "main": [
+        [
+          {
+            "node": "Format Standard Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "instanceId": "baecae46d7407b7a5a542541a6e3be23671d56ffc908bf2e3b3e8895355222c8"
+  }
+}

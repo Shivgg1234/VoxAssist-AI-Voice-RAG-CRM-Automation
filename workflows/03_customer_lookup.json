@@ -1,0 +1,690 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "vapi-customer-lookup",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "e2597872-bdd7-464a-9c81-0f966aa72e58",
+      "name": "Vapi Customer Lookup",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        1472,
+        1488
+      ],
+      "webhookId": "07551413-de15-4478-aa7d-7819aafeef4c"
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appq3RCPs0Ot98NcE",
+          "mode": "list",
+          "cachedResultName": "VoxAssist AI CRM",
+          "cachedResultUrl": "https://airtable.com/appq3RCPs0Ot98NcE"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblQ6lsh1cFwgYeg6",
+          "mode": "list",
+          "cachedResultName": "Leads",
+          "cachedResultUrl": "https://airtable.com/appq3RCPs0Ot98NcE/tblQ6lsh1cFwgYeg6"
+        },
+        "filterByFormula": "={{ `{Phone} = \"${$('Normalize Lookup Request').item.json.phone}\"` }}",
+        "returnAll": false,
+        "limit": 1,
+        "options": {}
+      },
+      "id": "9a75ff62-de47-4074-95f7-88dd43e601e0",
+      "name": "Search by Phone",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        2368,
+        1168
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "N90SRp0yDZD0WoTL",
+          "name": "Airtable account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ Boolean($json.id) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              },
+              "id": "phone-match-check"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ed68792a-0aa3-4fb4-8174-d3da4e9ef8a0",
+      "name": "Phone Match Found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2592,
+        1168
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "base": {
+          "__rl": true,
+          "value": "appq3RCPs0Ot98NcE",
+          "mode": "list",
+          "cachedResultName": "VoxAssist AI CRM",
+          "cachedResultUrl": "https://airtable.com/appq3RCPs0Ot98NcE"
+        },
+        "table": {
+          "__rl": true,
+          "value": "tblQ6lsh1cFwgYeg6",
+          "mode": "list",
+          "cachedResultName": "Leads",
+          "cachedResultUrl": "https://airtable.com/appq3RCPs0Ot98NcE/tblQ6lsh1cFwgYeg6"
+        },
+        "filterByFormula": "={{ `LOWER(TRIM({Email})) = LOWER(TRIM(\"${$('Normalize Lookup Request').item.json.email}\"))` }}",
+        "returnAll": false,
+        "limit": 1,
+        "options": {}
+      },
+      "id": "96cb966d-042d-4d16-8ea7-610740320097",
+      "name": "Search by Email",
+      "type": "n8n-nodes-base.airtable",
+      "typeVersion": 2.2,
+      "position": [
+        3040,
+        1360
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "airtableTokenApi": {
+          "id": "N90SRp0yDZD0WoTL",
+          "name": "Airtable account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ Boolean($json.id) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              },
+              "id": "email-match-check"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "77844d3d-5584-4453-8221-dcd5ecef367f",
+      "name": "Email Match Found?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        3264,
+        1360
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const root = $json || {};\nconst body = root.body || root;\nconst message = body.message || root.message || {};\n\nconst toolCall =\n  message.toolCallList?.[0] ||\n  message.toolCalls?.[0] ||\n  {};\n\nlet args =\n  toolCall.function?.arguments ??\n  toolCall.arguments ??\n  toolCall.parameters ??\n  {};\n\n// Vapi may send arguments as a JSON string.\nif (typeof args === 'string') {\n  try {\n    args = JSON.parse(args);\n  } catch {\n    args = {};\n  }\n}\n\nif (!args || typeof args !== 'object') {\n  args = {};\n}\n\nconst phone = String(\n  args.phone ??\n  args.phone_number ??\n  args.phoneNumber ??\n  body.phone ??\n  root.phone ??\n  ''\n)\n  .trim()\n  .replace(/[\\s\\-()[\\]]/g, '');\n\nconst email = String(\n  args.email ??\n  args.email_address ??\n  args.customer_email ??\n  body.email ??\n  root.email ??\n  ''\n)\n  .trim()\n  .toLowerCase();\n\nconst caller_name = String(\n  args.caller_name ??\n  args.customer_name ??\n  args.full_name ??\n  args.name ??\n  body.caller_name ??\n  root.caller_name ??\n  ''\n).trim();\n\nconst call_id = String(\n  args.call_id ??\n  args.callId ??\n  message.call?.id ??\n  body.call_id ??\n  root.call_id ??\n  ''\n).trim();\n\nconst tool_call_id = String(\n  toolCall.id ??\n  args.tool_call_id ??\n  args.toolCallId ??\n  ''\n).trim();\n\nconst has_phone = phone.length > 0;\nconst has_email = email.length > 0;\nconst is_valid = has_phone || has_email;\n\nreturn {\n  json: {\n    phone,\n    email,\n    caller_name,\n    call_id,\n    tool_call_id,\n    has_phone,\n    has_email,\n    is_valid,\n    validation_message: is_valid\n      ? 'Customer lookup request validated successfully.'\n      : 'Phone number or email is required for customer lookup.',\n\n  }\n};"
+      },
+      "id": "f1dbbba9-6da7-4a37-93cd-55e06768db1e",
+      "name": "Normalize Lookup Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1696,
+        1488
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.is_valid }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              },
+              "id": "50fb4e19-9b45-4928-9543-87be769bc239"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "67b583d6-07d1-4855-bc45-8d9c4225a10c",
+      "name": "Valid Lookup Request?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1920,
+        1488
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.has_phone }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              },
+              "id": "phone-check"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "f58405d3-d827-45bb-9d0e-ba0cbfd8801f",
+      "name": "If Phone Available?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2144,
+        1392
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const airtableRecord = $json || {};\nconst normalized = $(\"Normalize Lookup Request\").first().json || {};\nconst fields = airtableRecord.fields || airtableRecord;\n\nreturn {\n  json: {\n    success: true,\n    customer_found: true,\n    matched_by: \"phone\",\n    record_id: airtableRecord.id || \"\",\n    full_name: fields[\"Full Name\"] || \"\",\n    email: fields.Email || \"\",\n    phone: fields.Phone || \"\",\n    company: fields.Company || \"\",\n    inquiry_type: fields[\"Inquiry Type\"] || \"\",\n    lead_score: Number(fields[\"Lead Score\"] || 0),\n    priority: fields.Priority || \"\",\n    lead_stage: fields[\"Lead Stage\"] || \"\",\n    customer_status: fields[\"Customer Status\"] || \"\",\n    ai_summary: fields[\"AI Summary\"] || \"\",\n    next_action: fields[\"Next Action\"] || \"\",\n    existing_customer: fields[\"Existing Customer\"] || \"\",\n    source: fields.Source || \"\",\n    call_id: normalized.call_id || \"\",\n    tool_call_id: normalized.tool_call_id || \"\"\n  }\n};"
+      },
+      "id": "7db02af6-e12f-4e42-8c1a-f5cbdad5b0b0",
+      "name": "Format Existing Customer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3488,
+        1168
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "c1a189fe-ad98-4a0d-aea3-f127b728a55b",
+      "name": "Return Existing Customer",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        3936,
+        1200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $('Normalize Lookup Request').item.json.has_email }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              },
+              "id": "email-check-after-phone"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "93b860fc-61eb-46a0-9c4a-feeb5291da4e",
+      "name": "If Email Available?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2816,
+        1600
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const airtableRecord = $json || {};\nconst normalized = $(\"Normalize Lookup Request\").first().json || {};\nconst fields = airtableRecord.fields || airtableRecord;\n\nreturn {\n  json: {\n    success: true,\n    customer_found: true,\n    matched_by: \"email\",\n    record_id: airtableRecord.id || \"\",\n    full_name: fields[\"Full Name\"] || \"\",\n    email: fields.Email || \"\",\n    phone: fields.Phone || \"\",\n    company: fields.Company || \"\",\n    inquiry_type: fields[\"Inquiry Type\"] || \"\",\n    lead_score: Number(fields[\"Lead Score\"] || 0),\n    priority: fields.Priority || \"\",\n    lead_stage: fields[\"Lead Stage\"] || \"\",\n    customer_status: fields[\"Customer Status\"] || \"\",\n    ai_summary: fields[\"AI Summary\"] || \"\",\n    next_action: fields[\"Next Action\"] || \"\",\n    existing_customer: fields[\"Existing Customer\"] || \"\",\n    source: fields.Source || \"\",\n    call_id: normalized.call_id || \"\",\n    tool_call_id: normalized.tool_call_id || \"\"\n  }\n};"
+      },
+      "id": "4d0175e3-6417-4347-a291-f08b16f8ec19",
+      "name": "Format Existing Customer 1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3488,
+        1360
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const normalized = $(\"Normalize Lookup Request\").first().json || {};\n\nreturn {\n  json: {\n    success: true,\n    customer_found: false,\n    matched_by: \"\",\n    record_id: \"\",\n    full_name: \"\",\n    email: normalized.email || \"\",\n    phone: normalized.phone || \"\",\n    company: \"\",\n    lead_score: 0,\n    lead_stage: \"\",\n    call_id: normalized.call_id || \"\",\n    tool_call_id: normalized.tool_call_id || \"\",\n    message: \"No existing customer record was found.\"\n  }\n};"
+      },
+      "id": "ed57e3fe-a966-4a30-86f4-ef7cf71cedf2",
+      "name": "Format Customer Not Found",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3488,
+        1552
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "bb3189ac-6342-4e05-badf-cb471234f421",
+      "name": "Return Customer Not Found",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        3936,
+        1552
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "9fcc697b-48a8-4b83-9d27-172161cf1d77",
+      "name": "Reject Invalid Lookup",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        3264,
+        1776
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "id": "71c44033-b4ce-4fea-97b5-e4b45e546d04",
+      "name": "Reject Invalid Lookup 1",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        2368,
+        1792
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const data = $json || {};\nconst normalized = $(\"Normalize Lookup Request\").first().json || {};\nconst toolCallId = data.tool_call_id || normalized.tool_call_id || \"\";\n\nconst result = JSON.stringify({\n  success: true,\n  customer_found: true,\n  matched_by: data.matched_by || \"\",\n  record_id: data.record_id || \"\",\n  full_name: data.full_name || \"\",\n  email: data.email || \"\",\n  phone: data.phone || \"\",\n  company: data.company || \"\",\n  inquiry_type: data.inquiry_type || \"\",\n  lead_score: Number(data.lead_score || 0),\n  priority: data.priority || \"\",\n  lead_stage: data.lead_stage || \"\",\n  customer_status: data.customer_status || \"\",\n  ai_summary: data.ai_summary || \"\",\n  next_action: data.next_action || \"\",\n  existing_customer: data.existing_customer || \"\",\n  source: data.source || \"\"\n});\n\nreturn {\n  json: {\n    results: [\n      {\n        toolCallId,\n        result\n      }\n    ]\n  }\n};"
+      },
+      "id": "6a42d0f5-d11c-43cd-bd75-44365fabf455",
+      "name": "Format Vapi Existing Customer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3712,
+        1168
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const data = $json || {};\nconst normalized = $(\"Normalize Lookup Request\").first().json || {};\nconst toolCallId = data.tool_call_id || normalized.tool_call_id || \"\";\n\nconst result = JSON.stringify({\n  success: true,\n  customer_found: true,\n  matched_by: data.matched_by || \"\",\n  record_id: data.record_id || \"\",\n  full_name: data.full_name || \"\",\n  email: data.email || \"\",\n  phone: data.phone || \"\",\n  company: data.company || \"\",\n  inquiry_type: data.inquiry_type || \"\",\n  lead_score: Number(data.lead_score || 0),\n  priority: data.priority || \"\",\n  lead_stage: data.lead_stage || \"\",\n  customer_status: data.customer_status || \"\",\n  ai_summary: data.ai_summary || \"\",\n  next_action: data.next_action || \"\",\n  existing_customer: data.existing_customer || \"\",\n  source: data.source || \"\"\n});\n\nreturn {\n  json: {\n    results: [\n      {\n        toolCallId,\n        result\n      }\n    ]\n  }\n};"
+      },
+      "id": "be07f5fd-a5e9-415e-99c2-12f7cc674ab2",
+      "name": "Format Vapi Existing Customer 1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3712,
+        1360
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const data = $json || {};\nconst normalized = $(\"Normalize Lookup Request\").first().json || {};\nconst toolCallId = data.tool_call_id || normalized.tool_call_id || \"\";\n\nconst result = JSON.stringify({\n  success: true,\n  customer_found: false,\n  email: data.email || normalized.email || \"\",\n  phone: data.phone || normalized.phone || \"\",\n  message: data.message || \"No existing customer record was found.\"\n});\n\nreturn {\n  json: {\n    results: [\n      {\n        toolCallId,\n        result\n      }\n    ]\n  }\n};"
+      },
+      "id": "9c936a2c-f4c1-45eb-b305-b1d3d9a8aaa4",
+      "name": "Format Vapi Customer Not Found",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3712,
+        1552
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const normalized = $(\"Normalize Lookup Request\").first().json || {};\nconst toolCallId = normalized.tool_call_id || \"\";\n\nconst result = JSON.stringify({\n  success: false,\n  customer_found: false,\n  message: normalized.validation_message || \"Phone number or email is required for customer lookup.\"\n});\n\nreturn {\n  json: {\n    results: [\n      {\n        toolCallId,\n        result\n      }\n    ]\n  }\n};"
+      },
+      "id": "09c6f695-bade-401a-92bd-5ebd664d1238",
+      "name": "Format Vapi Lookup Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3040,
+        1776
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const normalized = $(\"Normalize Lookup Request\").first().json || {};\nconst toolCallId = normalized.tool_call_id || \"\";\n\nconst result = JSON.stringify({\n  success: false,\n  customer_found: false,\n  message: normalized.validation_message || \"Phone number or email is required for customer lookup.\"\n});\n\nreturn {\n  json: {\n    results: [\n      {\n        toolCallId,\n        result\n      }\n    ]\n  }\n};"
+      },
+      "id": "1c55d35b-317c-4cb6-944f-86f1fc936a65",
+      "name": "Format Vapi Lookup Error 1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2144,
+        1792
+      ]
+    }
+  ],
+  "connections": {
+    "Vapi Customer Lookup": {
+      "main": [
+        [
+          {
+            "node": "Normalize Lookup Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search by Phone": {
+      "main": [
+        [
+          {
+            "node": "Phone Match Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Phone Match Found?": {
+      "main": [
+        [
+          {
+            "node": "Format Existing Customer",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "If Email Available?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search by Email": {
+      "main": [
+        [
+          {
+            "node": "Email Match Found?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email Match Found?": {
+      "main": [
+        [
+          {
+            "node": "Format Existing Customer 1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Customer Not Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Lookup Request": {
+      "main": [
+        [
+          {
+            "node": "Valid Lookup Request?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid Lookup Request?": {
+      "main": [
+        [
+          {
+            "node": "If Phone Available?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Vapi Lookup Error 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Phone Available?": {
+      "main": [
+        [
+          {
+            "node": "Search by Phone",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "If Email Available?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Existing Customer": {
+      "main": [
+        [
+          {
+            "node": "Format Vapi Existing Customer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Email Available?": {
+      "main": [
+        [
+          {
+            "node": "Search by Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Customer Not Found",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Format Vapi Lookup Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Existing Customer 1": {
+      "main": [
+        [
+          {
+            "node": "Format Vapi Existing Customer 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Customer Not Found": {
+      "main": [
+        [
+          {
+            "node": "Format Vapi Customer Not Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Vapi Existing Customer": {
+      "main": [
+        [
+          {
+            "node": "Return Existing Customer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Vapi Existing Customer 1": {
+      "main": [
+        [
+          {
+            "node": "Return Existing Customer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Vapi Customer Not Found": {
+      "main": [
+        [
+          {
+            "node": "Return Customer Not Found",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Vapi Lookup Error": {
+      "main": [
+        [
+          {
+            "node": "Reject Invalid Lookup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Vapi Lookup Error 1": {
+      "main": [
+        [
+          {
+            "node": "Reject Invalid Lookup 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "baecae46d7407b7a5a542541a6e3be23671d56ffc908bf2e3b3e8895355222c8"
+  }
+}
