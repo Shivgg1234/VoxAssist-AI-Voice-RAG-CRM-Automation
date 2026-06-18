@@ -53,26 +53,26 @@ VoxAssist AI is a fully automated voice-to-CRM pipeline that:
                             │ Inbound Call
                             ▼
 ┌─────────────────────────────────────────────────────────────────────┐
-│                    VAPI AI ASSISTANT                                 │
-│   • Speech-to-Text  • LLM Reasoning  • Text-to-Speech              │
+│                    VAPI AI ASSISTANT                                │
+│   • Speech-to-Text  • LLM Reasoning  • Text-to-Speech               │
 │   • Tool Calling (lookup, search, capture, book, handoff)           │
 └────────────────┬────────────────────────────────────────────────────┘
                  │ Webhook Calls (Tool Triggers)
                  ▼
 ┌─────────────────────────────────────────────────────────────────────┐
-│                    n8n CLOUD WORKFLOWS                               │
-│                                                                      │
-│  ┌─────────────────┐  ┌──────────────────┐  ┌──────────────────┐   │
-│  │ 01 Lead Capture │  │ 02 RAG Knowledge │  │ 03 Customer      │   │
-│  │                 │  │    Search        │  │    Lookup        │   │
-│  └────────┬────────┘  └────────┬─────────┘  └────────┬─────────┘   │
-│           │                    │                      │              │
-│  ┌────────▼────────┐  ┌────────▼─────────┐  ┌────────▼─────────┐   │
-│  │ 04 Appointment  │  │ 05 Call Complete │  │ 06 Human Handoff │   │
-│  │    Booking      │  │    Processor     │  │                  │   │
-│  └────────┬────────┘  └────────┬─────────┘  └────────┬─────────┘   │
-│           │                    │                      │              │
-│  ┌────────▼──────────────────────────────────────────▼─────────┐   │
+│                    n8n CLOUD WORKFLOWS                              │
+│                                                                     │
+│  ┌─────────────────┐  ┌──────────────────┐  ┌──────────────────┐    │
+│  │ 01 Lead Capture │  │ 02 RAG Knowledge │  │  03 Customer     │    │
+│  │                 │  │    Search        │  │    Lookup        │    │
+│  └────────┬────────┘  └────────┬─────────┘  └────────┬─────────┘    │
+│           │                    │                      │             │
+│  ┌────────▼────────┐  ┌────────▼─────────┐  ┌────────▼─────────┐    │
+│  │ 04 Appointment  │  │ 05 Call Complete │  │ 06 Human Handoff │    │
+│  │    Booking      │  │    Processor     │  │                  │    │
+│  └────────┬────────┘  └────────┬─────────┘  └────────┬─────────┘    │
+│           │                    │                      │             │
+│  ┌────────▼──────────────────────────────────────────▼─────────┐    │
 │  │              07 Centralized Error Handler                    │   │
 │  └──────────────────────────────────────────────────────────────┘   │
 │  ┌──────────────────────────────────────────────────────────────┐   │
@@ -82,14 +82,14 @@ VoxAssist AI is a fully automated voice-to-CRM pipeline that:
           │              │               │              │
           ▼              ▼               ▼              ▼
     ┌──────────┐  ┌───────────┐  ┌──────────────┐  ┌─────────┐
-    │ Airtable │  │ Pinecone  │  │Google Calendar│  │  Groq   │
-    │   CRM    │  │Vector DB  │  │  Scheduling  │  │  LLM    │
+    │ Airtable │  │ Pinecone  │  │Google Calendar│ │  Groq   │
+    │   CRM    │  │ Vector DB │  │  Scheduling  │  │  LLM    │
     └──────────┘  └───────────┘  └──────────────┘  └─────────┘
           │
           ▼
     ┌──────────────────────────────────────────────────────────┐
     │              AIRTABLE DASHBOARD (Interface)              │
-    │  Sales | Support | Calls | Appointments | KB | Health   │
+    │  Sales | Support | Calls | Appointments | KB | Health    │
     └──────────────────────────────────────────────────────────┘
 ```
 
